@@ -14,39 +14,39 @@ public class ProfileService {
     private final UserRepository users;
     private final SkillRepository skills;
 
-<span class="nc" id="L17">    public ProfileService(UserRepository users, SkillRepository skills) {</span>
-<span class="nc" id="L18">        this.users = users;</span>
-<span class="nc" id="L19">        this.skills = skills;</span>
-<span class="nc" id="L20">    }</span>
+<span class="fc" id="L17">    public ProfileService(UserRepository users, SkillRepository skills) {</span>
+<span class="fc" id="L18">        this.users = users;</span>
+<span class="fc" id="L19">        this.skills = skills;</span>
+<span class="fc" id="L20">    }</span>
 
     public void updateProfile(int userId, String bio, BigDecimal hourlyRate,
                               Collection&lt;String&gt; skillNames) {
-<span class="nc bnc" id="L24" title="All 4 branches missed.">        if (hourlyRate == null || hourlyRate.compareTo(BigDecimal.ZERO) &lt; 0) {</span>
-<span class="nc" id="L25">            throw new IllegalArgumentException(&quot;Hourly rate cannot be negative&quot;);</span>
+<span class="fc bfc" id="L24" title="All 4 branches covered.">        if (hourlyRate == null || hourlyRate.compareTo(BigDecimal.ZERO) &lt; 0) {</span>
+<span class="fc" id="L25">            throw new IllegalArgumentException(&quot;Hourly rate cannot be negative&quot;);</span>
         }
-<span class="nc" id="L27">        User found = users.findById(userId);</span>
-<span class="nc bnc" id="L28" title="All 2 branches missed.">        if (!(found instanceof Freelancer freelancer)) {</span>
-<span class="nc" id="L29">            throw new IllegalArgumentException(&quot;This account is not a freelancer&quot;);</span>
+<span class="fc" id="L27">        User found = users.findById(userId);</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        if (!(found instanceof Freelancer freelancer)) {</span>
+<span class="fc" id="L29">            throw new IllegalArgumentException(&quot;This account is not a freelancer&quot;);</span>
         }
-<span class="nc" id="L31">        freelancer.setBio(bio);</span>
-<span class="nc" id="L32">        freelancer.setHourlyRate(hourlyRate.setScale(2, java.math.RoundingMode.HALF_UP));</span>
-<span class="nc" id="L33">        Set&lt;Skill&gt; selected = new HashSet&lt;&gt;();</span>
-<span class="nc bnc" id="L34" title="All 2 branches missed.">        if (skillNames != null) {</span>
-<span class="nc bnc" id="L35" title="All 2 branches missed.">            for (String name : skillNames) {</span>
-<span class="nc bnc" id="L36" title="All 4 branches missed.">                if (name != null &amp;&amp; !name.isBlank()) selected.add(skills.findOrCreate(name.trim()));</span>
+<span class="fc" id="L31">        freelancer.setBio(bio);</span>
+<span class="fc" id="L32">        freelancer.setHourlyRate(hourlyRate.setScale(2, java.math.RoundingMode.HALF_UP));</span>
+<span class="fc" id="L33">        Set&lt;Skill&gt; selected = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">        if (skillNames != null) {</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">            for (String name : skillNames) {</span>
+<span class="pc bpc" id="L36" title="1 of 4 branches missed.">                if (name != null &amp;&amp; !name.isBlank()) selected.add(skills.findOrCreate(name.trim()));</span>
             }
         }
-<span class="nc" id="L39">        freelancer.setSkills(selected);</span>
-<span class="nc" id="L40">        users.updateProfile(freelancer);</span>
-<span class="nc" id="L41">    }</span>
+<span class="fc" id="L39">        freelancer.setSkills(selected);</span>
+<span class="fc" id="L40">        users.updateProfile(freelancer);</span>
+<span class="fc" id="L41">    }</span>
 
     public void removeSkill(int userId, int skillId) {
-<span class="nc" id="L44">        User found = users.findById(userId);</span>
-<span class="nc bnc" id="L45" title="All 2 branches missed.">        if (!(found instanceof Freelancer freelancer)) {</span>
-<span class="nc" id="L46">            throw new IllegalArgumentException(&quot;This account is not a freelancer&quot;);</span>
+<span class="fc" id="L44">        User found = users.findById(userId);</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (!(found instanceof Freelancer freelancer)) {</span>
+<span class="fc" id="L46">            throw new IllegalArgumentException(&quot;This account is not a freelancer&quot;);</span>
         }
-<span class="nc bnc" id="L48" title="All 2 branches missed.">        freelancer.getSkills().removeIf(skill -&gt; skill.getSkillId() == skillId);</span>
-<span class="nc" id="L49">        users.updateProfile(freelancer);</span>
-<span class="nc" id="L50">    }</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        freelancer.getSkills().removeIf(skill -&gt; skill.getSkillId() == skillId);</span>
+<span class="fc" id="L49">        users.updateProfile(freelancer);</span>
+<span class="fc" id="L50">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

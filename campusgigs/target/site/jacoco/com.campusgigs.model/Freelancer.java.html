@@ -15,10 +15,10 @@ public class Freelancer extends User {
     private String bio;
 
     @Column(name = &quot;hourly_rate&quot;, precision = 8, scale = 2)
-<span class="nc" id="L18">    private BigDecimal hourlyRate = BigDecimal.ZERO.setScale(2);</span>
+<span class="pc" id="L18">    private BigDecimal hourlyRate = BigDecimal.ZERO.setScale(2);</span>
 
     @Column(name = &quot;avg_rating&quot;, precision = 3, scale = 2)
-<span class="nc" id="L21">    private BigDecimal rating = BigDecimal.ZERO.setScale(2);</span>
+<span class="pc" id="L21">    private BigDecimal rating = BigDecimal.ZERO.setScale(2);</span>
 
     @ManyToMany(
             fetch = FetchType.EAGER,
@@ -29,30 +29,30 @@ public class Freelancer extends User {
             joinColumns = @JoinColumn(name = &quot;freelancer_id&quot;),
             inverseJoinColumns = @JoinColumn(name = &quot;skill_id&quot;)
     )
-<span class="nc" id="L32">    private Set&lt;Skill&gt; skills = new HashSet&lt;&gt;();</span>
+<span class="pc" id="L32">    private Set&lt;Skill&gt; skills = new HashSet&lt;&gt;();</span>
 
 <span class="nc" id="L34">    protected Freelancer() {}</span>
 
     public Freelancer(String name, String email, String hash) {
-<span class="nc" id="L37">        super(name, email, hash);</span>
-<span class="nc" id="L38">    }</span>
+<span class="fc" id="L37">        super(name, email, hash);</span>
+<span class="fc" id="L38">    }</span>
 
     public String getBio() {
-<span class="nc" id="L41">        return bio;</span>
+<span class="fc" id="L41">        return bio;</span>
     }
 
     public void setBio(String v) {
-<span class="nc" id="L45">        bio = v;</span>
-<span class="nc" id="L46">    }</span>
+<span class="fc" id="L45">        bio = v;</span>
+<span class="fc" id="L46">    }</span>
 
     public void setHourlyRate(BigDecimal v) {
-<span class="nc" id="L49">        hourlyRate = v;</span>
-<span class="nc" id="L50">    }</span>
+<span class="fc" id="L49">        hourlyRate = v;</span>
+<span class="fc" id="L50">    }</span>
     public void setHourlyRate(double v) {
 <span class="nc" id="L52">        hourlyRate = BigDecimal.valueOf(v).setScale(2, java.math.RoundingMode.HALF_UP);</span>
 <span class="nc" id="L53">    }</span>
 
-<span class="nc" id="L55">    public BigDecimal getHourlyRate() { return hourlyRate; }</span>
+<span class="fc" id="L55">    public BigDecimal getHourlyRate() { return hourlyRate; }</span>
 
     public BigDecimal getRating() {
 <span class="nc" id="L58">        return rating;</span>
@@ -63,12 +63,12 @@ public class Freelancer extends User {
 <span class="nc" id="L63">    }</span>
 
     public Set&lt;Skill&gt; getSkills() {
-<span class="nc" id="L66">        return skills;</span>
+<span class="fc" id="L66">        return skills;</span>
     }
 
     public void setSkills(Set&lt;Skill&gt; v) {
-<span class="nc bnc" id="L70" title="All 2 branches missed.">        skills = v == null ? new HashSet&lt;&gt;() : v;</span>
-<span class="nc" id="L71">    }</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">        skills = v == null ? new HashSet&lt;&gt;() : v;</span>
+<span class="fc" id="L71">    }</span>
 
     public void addSkill(Skill s) {
 <span class="nc" id="L74">        skills.add(s);</span>

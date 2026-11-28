@@ -53,6 +53,23 @@ class AuthServiceTest {
                         "secret123", Map.of()));
     }
 
+    @Test
+    void rejectsInvalidNameEmailPasswordAndMissingCredentials() {
+        AuthService auth = new AuthService(new FakeUserRepository(), passwords);
+        assertThrows(IllegalArgumentException.class,
+                () -> auth.register("CLIENT", " ", "client@example.com", "secret", Map.of()));
+        assertThrows(IllegalArgumentException.class,
+                () -> auth.register("CLIENT", "Client", "invalid-email", "secret", Map.of()));
+        assertNull(auth.login(null, "secret"));
+        assertNull(auth.login("missing@example.com", null));
+        User existing = auth.register("FREELANCER", "Freelancer", "free@example.com",
+                "secret", Map.of());
+        assertNotNull(auth.login("free@example.com", "secret"));
+        existing.setAccountStatus("SUSPENDED");
+        assertNull(auth.login("free@example.com", "secret"));
+        assertNull(auth.login("free@example.com", "wrong"));
+    }
+
     private static class FakeUserRepository implements UserRepository {
         private final List<User> users = new ArrayList<>();
 

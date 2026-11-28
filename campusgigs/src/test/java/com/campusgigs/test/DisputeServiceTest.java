@@ -75,6 +75,21 @@ class DisputeServiceTest {
         assertTrue(ledgerService.allChronological().isEmpty());
     }
 
+    @Test
+    void splitAndValidationCoverBoundaryPercentages() {
+        SplitStrategy split = new SplitStrategy();
+        assertEquals(new BigDecimal("0.00"),
+                split.allocate(new BigDecimal("10.01"), BigDecimal.ZERO).freelancerAmount());
+        assertEquals(new BigDecimal("10.01"),
+                split.allocate(new BigDecimal("10.01"), new BigDecimal("100")).freelancerAmount());
+        assertThrows(IllegalArgumentException.class,
+                () -> split.allocate(new BigDecimal("10.01"), null));
+        assertThrows(IllegalArgumentException.class,
+                () -> split.allocate(new BigDecimal("10.01"), new BigDecimal("-0.01")));
+        new ReleaseStrategy().validate(null);
+        new RefundStrategy().validate(null);
+    }
+
     private static class NoOpEscrow implements EscrowRepository {
         @Override public int createGigWithEscrow(CreateGigCommand command) { return 1; }
         @Override public void cancelAndRefund(int gigId, int clientId) {}

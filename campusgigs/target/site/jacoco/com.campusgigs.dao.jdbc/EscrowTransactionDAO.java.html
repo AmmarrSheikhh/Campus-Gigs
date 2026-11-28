@@ -86,10 +86,10 @@ public class EscrowTransactionDAO implements EscrowRepository {
             }
 
 <span class="pc bpc" id="L88" title="1 of 2 branches missed.">            if (command.skillIds() != null) {</span>
-<span class="pc bpc" id="L89" title="1 of 2 branches missed.">                for (int skillId : command.skillIds()) {</span>
-<span class="nc" id="L90">                    require(exec(connection,</span>
-<span class="nc" id="L91">                            &quot;INSERT INTO GIG_SKILLS (gig_id, skill_id) VALUES (?, ?)&quot;,</span>
-<span class="nc" id="L92">                            gigId[0], skillId), &quot;Gig skill could not be linked&quot;);</span>
+<span class="fc bfc" id="L89" title="All 2 branches covered.">                for (int skillId : command.skillIds()) {</span>
+<span class="fc" id="L90">                    require(exec(connection,</span>
+<span class="fc" id="L91">                            &quot;INSERT INTO GIG_SKILLS (gig_id, skill_id) VALUES (?, ?)&quot;,</span>
+<span class="fc" id="L92">                            gigId[0], skillId), &quot;Gig skill could not be linked&quot;);</span>
                 }
             }
 <span class="fc" id="L95">            require(exec(connection,</span>
@@ -107,14 +107,14 @@ public class EscrowTransactionDAO implements EscrowRepository {
     }
 
     private void validate(CreateGigCommand command) {
-<span class="pc bpc" id="L110" title="3 of 6 branches missed.">        if (command == null || command.title() == null || command.title().isBlank()) {</span>
-<span class="nc" id="L111">            throw new IllegalArgumentException(&quot;Gig title is required&quot;);</span>
+<span class="pc bpc" id="L110" title="1 of 6 branches missed.">        if (command == null || command.title() == null || command.title().isBlank()) {</span>
+<span class="fc" id="L111">            throw new IllegalArgumentException(&quot;Gig title is required&quot;);</span>
         }
-<span class="pc bpc" id="L113" title="2 of 4 branches missed.">        if (command.budget() == null || command.budget().compareTo(BigDecimal.ZERO) &lt;= 0) {</span>
-<span class="nc" id="L114">            throw new IllegalArgumentException(&quot;Budget must be positive&quot;);</span>
+<span class="pc bpc" id="L113" title="1 of 4 branches missed.">        if (command.budget() == null || command.budget().compareTo(BigDecimal.ZERO) &lt;= 0) {</span>
+<span class="fc" id="L114">            throw new IllegalArgumentException(&quot;Budget must be positive&quot;);</span>
         }
-<span class="pc bpc" id="L116" title="2 of 4 branches missed.">        if (command.deadline() == null || command.deadline().isBefore(LocalDateTime.now())) {</span>
-<span class="nc" id="L117">            throw new IllegalArgumentException(&quot;Deadline must be in the future&quot;);</span>
+<span class="pc bpc" id="L116" title="1 of 4 branches missed.">        if (command.deadline() == null || command.deadline().isBefore(LocalDateTime.now())) {</span>
+<span class="fc" id="L117">            throw new IllegalArgumentException(&quot;Deadline must be in the future&quot;);</span>
         }
 <span class="fc" id="L119">    }</span>
 
@@ -154,7 +154,7 @@ public class EscrowTransactionDAO implements EscrowRepository {
 <span class="fc" id="L154">            BigDecimal amount = escrowAmount(connection, gigId);</span>
 <span class="fc" id="L155">            Integer freelancerId = queryInteger(connection,</span>
 <span class="fc" id="L156">                    &quot;SELECT assigned_freelancer_id FROM GIGS WHERE gig_id = ?&quot;, gigId);</span>
-<span class="pc bpc" id="L157" title="1 of 2 branches missed.">            if (freelancerId == null) throw new PaymentFailedException(&quot;Assigned freelancer is missing&quot;);</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">            if (freelancerId == null) throw new PaymentFailedException(&quot;Assigned freelancer is missing&quot;);</span>
 <span class="fc" id="L158">            require(exec(connection,</span>
 <span class="fc" id="L159">                    &quot;UPDATE USERS SET token_balance = token_balance + ? WHERE user_id = ?&quot;,</span>
 <span class="fc" id="L160">                    amount, freelancerId), &quot;Freelancer could not be paid&quot;);</span>
@@ -212,7 +212,7 @@ public class EscrowTransactionDAO implements EscrowRepository {
 <span class="fc" id="L212">            Integer freelancerId = queryInteger(connection,</span>
 <span class="fc" id="L213">                    &quot;SELECT assigned_freelancer_id FROM GIGS WHERE gig_id = ?&quot;, gigId);</span>
 
-<span class="pc bpc" id="L215" title="1 of 2 branches missed.">            if (allocation.freelancerAmount().signum() &gt; 0) {</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">            if (allocation.freelancerAmount().signum() &gt; 0) {</span>
 <span class="fc" id="L216">                require(exec(connection,</span>
 <span class="fc" id="L217">                        &quot;UPDATE USERS SET token_balance = token_balance + ? WHERE user_id = ?&quot;,</span>
 <span class="fc" id="L218">                        allocation.freelancerAmount(), freelancerId),</span>
@@ -223,7 +223,7 @@ public class EscrowTransactionDAO implements EscrowRepository {
 <span class="fc" id="L223">                        freelancerId, gigId, allocation.freelancerAmount(), LocalDateTime.now()),</span>
 <span class="fc" id="L224">                        &quot;Freelancer override ledger entry failed&quot;);</span>
             }
-<span class="pc bpc" id="L226" title="1 of 2 branches missed.">            if (allocation.clientAmount().signum() &gt; 0) {</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">            if (allocation.clientAmount().signum() &gt; 0) {</span>
 <span class="fc" id="L227">                require(exec(connection,</span>
 <span class="fc" id="L228">                        &quot;UPDATE USERS SET token_balance = token_balance + ? WHERE user_id = ?&quot;,</span>
 <span class="fc" id="L229">                        allocation.clientAmount(), clientId),</span>
@@ -259,7 +259,7 @@ public class EscrowTransactionDAO implements EscrowRepository {
 <span class="fc" id="L259">            try (ResultSet result = statement.executeQuery()) {</span>
 <span class="fc bfc" id="L260" title="All 2 branches covered.">                if (!result.next()) return null;</span>
 <span class="fc" id="L261">                int value = result.getInt(1);</span>
-<span class="pc bpc" id="L262" title="1 of 2 branches missed.">                return result.wasNull() ? null : value;</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">                return result.wasNull() ? null : value;</span>
             }
         }
     }

@@ -7,19 +7,22 @@ import java.util.List;
 public class AdminService {
     private final UserRepository users;
 
-<span class="nc" id="L10">    public AdminService(UserRepository users) {</span>
-<span class="nc" id="L11">        this.users = users;</span>
-<span class="nc" id="L12">    }</span>
+<span class="fc" id="L10">    public AdminService(UserRepository users) {</span>
+<span class="fc" id="L11">        this.users = users;</span>
+<span class="fc" id="L12">    }</span>
 
     public List&lt;User&gt; listUsers() {
-<span class="nc" id="L15">        return users.findAll();</span>
+<span class="fc" id="L15">        return users.findAll();</span>
     }
 
     public void updateStatus(int id, String status) {
-<span class="nc bnc" id="L19" title="All 4 branches missed.">        if (!&quot;ACTIVE&quot;.equals(status) &amp;&amp; !&quot;SUSPENDED&quot;.equals(status)) {</span>
-<span class="nc" id="L20">            throw new IllegalArgumentException(&quot;Status must be ACTIVE or SUSPENDED&quot;);</span>
+<span class="fc bfc" id="L19" title="All 4 branches covered.">        if (!&quot;ACTIVE&quot;.equals(status) &amp;&amp; !&quot;SUSPENDED&quot;.equals(status)) {</span>
+<span class="fc" id="L20">            throw new IllegalArgumentException(&quot;Status must be ACTIVE or SUSPENDED&quot;);</span>
         }
-<span class="nc" id="L22">        users.updateStatus(id, status);</span>
-<span class="nc" id="L23">    }</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">        if (users.findById(id) == null) {</span>
+<span class="fc" id="L23">            throw new IllegalArgumentException(&quot;User not found&quot;);</span>
+        }
+<span class="fc" id="L25">        users.updateStatus(id, status);</span>
+<span class="fc" id="L26">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

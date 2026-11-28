@@ -19,6 +19,9 @@ public class AdminService {
         if (!"ACTIVE".equals(status) && !"SUSPENDED".equals(status)) {
             throw new IllegalArgumentException("Status must be ACTIVE or SUSPENDED");
         }
+        if (users.findById(id) == null) {
+            throw new IllegalArgumentException("User not found");
+        }
         users.updateStatus(id, status);
     }
 }

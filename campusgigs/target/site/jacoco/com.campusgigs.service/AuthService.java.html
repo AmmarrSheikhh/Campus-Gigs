@@ -31,7 +31,7 @@ public class AuthService {
     }
 
     public User login(String email, String password) {
-<span class="pc bpc" id="L34" title="2 of 4 branches missed.">        if (email == null || password == null) return null;</span>
+<span class="fc bfc" id="L34" title="All 4 branches covered.">        if (email == null || password == null) return null;</span>
 <span class="fc" id="L35">        User user = users.findByEmail(email.trim());</span>
 <span class="pc bpc" id="L36" title="1 of 4 branches missed.">        if (user == null || !user.isActive()</span>
 <span class="pc bpc" id="L37" title="1 of 2 branches missed.">                || !passwordEncoder.verify(password, user.getPasswordHash())) return null;</span>
@@ -39,12 +39,12 @@ public class AuthService {
     }
 
     private void validateName(String name) {
-<span class="pc bpc" id="L42" title="2 of 4 branches missed.">        if (name == null || name.isBlank()) throw new IllegalArgumentException(&quot;Full name is required&quot;);</span>
+<span class="pc bpc" id="L42" title="1 of 4 branches missed.">        if (name == null || name.isBlank()) throw new IllegalArgumentException(&quot;Full name is required&quot;);</span>
 <span class="fc" id="L43">    }</span>
 
     private void validateEmail(String email) {
-<span class="pc bpc" id="L46" title="2 of 4 branches missed.">        if (email == null || !email.matches(&quot;^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$&quot;)) {</span>
-<span class="nc" id="L47">            throw new IllegalArgumentException(&quot;Enter a valid email&quot;);</span>
+<span class="pc bpc" id="L46" title="1 of 4 branches missed.">        if (email == null || !email.matches(&quot;^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$&quot;)) {</span>
+<span class="fc" id="L47">            throw new IllegalArgumentException(&quot;Enter a valid email&quot;);</span>
         }
 <span class="fc" id="L49">    }</span>
 }

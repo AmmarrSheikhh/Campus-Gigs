@@ -132,6 +132,97 @@ class EscrowTransactionDAOTest {
                 () -> escrow.resolveDispute(999, 1, "REFUND", BigDecimal.ZERO, "missing"));
     }
 
+    @Test
+    void refundAndReleaseDisputePayoutsUpdateBalances() throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("INSERT INTO GIGS (client_id, assigned_freelancer_id, title, description, budget_tokens, deadline, status, created_at) VALUES (1, 2, 'Refund gig', 'Work', 40.00, TIMESTAMP '2030-01-01 00:00:00', 'DISPUTED', CURRENT_TIMESTAMP)");
+            statement.execute("INSERT INTO ESCROW_TRANSACTIONS (gig_id, client_id, freelancer_id, amount_tokens, status, created_at, updated_at) VALUES (1, 1, 2, 40.00, 'FROZEN', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
+            statement.execute("INSERT INTO DISPUTES (gig_id, raised_by_user_id, reason, status, created_at) VALUES (1, 1, 'Refund', 'OPEN', CURRENT_TIMESTAMP)");
+        }
+        escrow.resolveDispute(1, 1, "REFUND", BigDecimal.ZERO, "Refund client");
+        assertEquals(new BigDecimal("1040.00"), balance(1));
+        assertEquals(new BigDecimal("0.00"), balance(2));
+
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("INSERT INTO GIGS (client_id, assigned_freelancer_id, title, description, budget_tokens, deadline, status, created_at) VALUES (1, 2, 'Release gig', 'Work', 60.00, TIMESTAMP '2030-01-01 00:00:00', 'DISPUTED', CURRENT_TIMESTAMP)");
+            statement.execute("INSERT INTO ESCROW_TRANSACTIONS (gig_id, client_id, freelancer_id, amount_tokens, status, created_at, updated_at) VALUES (2, 1, 2, 60.00, 'FROZEN', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
+            statement.execute("INSERT INTO DISPUTES (gig_id, raised_by_user_id, reason, status, created_at) VALUES (2, 1, 'Release', 'OPEN', CURRENT_TIMESTAMP)");
+        }
+        escrow.resolveDispute(2, 1, "RELEASE", BigDecimal.ZERO, "Release freelancer");
+        assertEquals(new BigDecimal("1040.00"), balance(1));
+        assertEquals(new BigDecimal("60.00"), balance(2));
+    }
+
+    @Test
+    void guardedWrongOwnerAndFrozenUpdatesRollbackSafely() throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("INSERT INTO GIGS (client_id, assigned_freelancer_id, title, description, budget_tokens, deadline, status, created_at) VALUES (1, 2, 'Guard gig', 'Work', 20.00, TIMESTAMP '2030-01-01 00:00:00', 'OPEN', CURRENT_TIMESTAMP)");
+            statement.execute("INSERT INTO ESCROW_TRANSACTIONS (gig_id, client_id, freelancer_id, amount_tokens, status, created_at, updated_at) VALUES (1, 1, 2, 20.00, 'HELD', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
+        }
+        assertThrows(PaymentFailedException.class,
+                () -> escrow.cancelAndRefund(1, 999));
+        assertThrows(PaymentFailedException.class,
+                () -> escrow.approveAndRelease(1, 999));
+        assertThrows(PaymentFailedException.class,
+                () -> escrow.freezeForDispute(1, 999, "not a party"));
+        assertEquals(new BigDecimal("1000.00"), balance(1));
+    }
+
+    @Test
+    void createGigRejectsInvalidCommandsAndUnknownEscrowGuards() throws SQLException {
+        assertThrows(IllegalArgumentException.class,
+                () -> escrow.createGigWithEscrow(null));
+        assertThrows(IllegalArgumentException.class,
+                () -> escrow.createGigWithEscrow(new CreateGigCommand(
+                        1, " ", "bad", new BigDecimal("10"), LocalDateTime.now().plusDays(1), null)));
+        assertThrows(IllegalArgumentException.class,
+                () -> escrow.createGigWithEscrow(new CreateGigCommand(
+                        1, "Valid", "bad", BigDecimal.ZERO,
+                        LocalDateTime.now().plusDays(1), null)));
+        assertThrows(IllegalArgumentException.class,
+                () -> escrow.createGigWithEscrow(new CreateGigCommand(
+                        1, "Valid", "bad", new BigDecimal("10"),
+                        LocalDateTime.now().minusDays(1), null)));
+        assertThrows(PaymentFailedException.class,
+                () -> escrow.cancelAndRefund(999, 1));
+        assertThrows(PaymentFailedException.class,
+                () -> escrow.approveAndRelease(999, 1));
+    }
+
+    @Test
+    void resolveAndFrozenGuardsRejectInvalidStateCombinations() throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("INSERT INTO GIGS (client_id, assigned_freelancer_id, title, description, budget_tokens, deadline, status, created_at) VALUES (1, 2, 'Frozen', 'Work', 15.00, TIMESTAMP '2030-01-01 00:00:00', 'DISPUTED', CURRENT_TIMESTAMP)");
+            statement.execute("INSERT INTO ESCROW_TRANSACTIONS (gig_id, client_id, freelancer_id, amount_tokens, status, created_at, updated_at) VALUES (1, 1, 2, 15.00, 'FROZEN', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)");
+            statement.execute("INSERT INTO DISPUTES (gig_id, raised_by_user_id, reason, status, created_at) VALUES (1, 1, 'Frozen', 'OPEN', CURRENT_TIMESTAMP)");
+        }
+        assertThrows(PaymentFailedException.class,
+                () -> escrow.freezeForDispute(1, 1, "Already disputed"));
+        assertThrows(PaymentFailedException.class,
+                () -> escrow.resolveDispute(1, 1, "SPLIT",
+                        new BigDecimal("-1"), "invalid"));
+    }
+
+    @Test
+    void skillLinkMissingFreelancerAndMissingEscrowGuards() throws SQLException {
+        int gigId = escrow.createGigWithEscrow(new CreateGigCommand(
+                1, "Skill gig", "Links skills", new BigDecimal("25"),
+                LocalDateTime.now().plusDays(1), List.of(7, 8)));
+        assertEquals(new BigDecimal("975.00"), balance(1));
+
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("UPDATE GIGS SET status = 'SUBMITTED', assigned_freelancer_id = NULL WHERE gig_id = " + gigId);
+        }
+        assertThrows(PaymentFailedException.class,
+                () -> escrow.approveAndRelease(gigId, 1));
+
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("DELETE FROM ESCROW_TRANSACTIONS WHERE gig_id = " + gigId);
+        }
+        assertThrows(PaymentFailedException.class,
+                () -> escrow.cancelAndRefund(gigId, 1));
+    }
+
     private String gigStatus(int gigId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT status FROM GIGS WHERE gig_id = ?")) {

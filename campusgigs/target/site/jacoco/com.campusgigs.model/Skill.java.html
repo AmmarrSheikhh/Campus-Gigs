@@ -23,16 +23,16 @@ public class Skill implements Serializable {
     private String skillName;
 
     @ManyToMany(mappedBy = &quot;skills&quot;)
-<span class="nc" id="L26">    private Set&lt;Freelancer&gt; freelancers = new HashSet&lt;&gt;();</span>
+<span class="pc" id="L26">    private Set&lt;Freelancer&gt; freelancers = new HashSet&lt;&gt;();</span>
 
 <span class="nc" id="L28">    protected Skill() {}</span>
 
-<span class="nc" id="L30">    public Skill(String name) {</span>
-<span class="nc" id="L31">        skillName = name;</span>
-<span class="nc" id="L32">    }</span>
+<span class="fc" id="L30">    public Skill(String name) {</span>
+<span class="fc" id="L31">        skillName = name;</span>
+<span class="fc" id="L32">    }</span>
 
     public int getSkillId() {
-<span class="nc" id="L35">        return skillId;</span>
+<span class="fc" id="L35">        return skillId;</span>
     }
 
     public String getSkillName() {
@@ -45,17 +45,17 @@ public class Skill implements Serializable {
 
     @Override
     public boolean equals(Object o) {
-<span class="nc bnc" id="L48" title="All 2 branches missed.">        return this == o ||</span>
-<span class="nc bnc" id="L49" title="All 2 branches missed.">                (o instanceof Skill s &amp;&amp;</span>
-<span class="nc bnc" id="L50" title="All 2 branches missed.">                        skillName != null &amp;&amp;</span>
-<span class="nc bnc" id="L51" title="All 2 branches missed.">                        skillName.equalsIgnoreCase(s.skillName));</span>
+<span class="pc bpc" id="L48" title="1 of 2 branches missed.">        return this == o ||</span>
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">                (o instanceof Skill s &amp;&amp;</span>
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">                        skillName != null &amp;&amp;</span>
+<span class="pc bpc" id="L51" title="1 of 2 branches missed.">                        skillName.equalsIgnoreCase(s.skillName));</span>
     }
 
     @Override
     public int hashCode() {
-<span class="nc bnc" id="L56" title="All 2 branches missed.">        return skillName == null</span>
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        return skillName == null</span>
 <span class="nc" id="L57">                ? 0</span>
-<span class="nc" id="L58">                : skillName.toLowerCase(Locale.ROOT).hashCode();</span>
+<span class="fc" id="L58">                : skillName.toLowerCase(Locale.ROOT).hashCode();</span>
     }
 
     @Override
