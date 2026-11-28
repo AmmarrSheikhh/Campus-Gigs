@@ -28,6 +28,14 @@ java -jar target/campus-gigs.jar
 
 Open `http://localhost:7070`.
 
+## Demo accounts
+
+- Administrator: `admin@campusgigs.local` / `Admin@123`
+- Client: `client@campusgigs.local` / `Client@123`
+- Freelancer: `freelancer@campusgigs.local` / `Freelancer@123`
+
+Demo accounts are seeded automatically by `App.java` when an account is absent.
+
 ## APIs
 
 - `POST /api/register`

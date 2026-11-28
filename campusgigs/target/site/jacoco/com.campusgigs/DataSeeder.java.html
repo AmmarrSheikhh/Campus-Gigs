@@ -3,22 +3,38 @@
 import com.campusgigs.dao.UserRepository;
 import com.campusgigs.model.Administrator;
 import com.campusgigs.model.User;
+import com.campusgigs.model.Client;
+import com.campusgigs.model.Freelancer;
 import com.campusgigs.util.PasswordEncoder;
 
 public final class DataSeeder {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
 
-<span class="nc" id="L12">    public DataSeeder(UserRepository users, PasswordEncoder passwordEncoder) {</span>
-<span class="nc" id="L13">        this.users = users;</span>
-<span class="nc" id="L14">        this.passwordEncoder = passwordEncoder;</span>
-<span class="nc" id="L15">    }</span>
+<span class="nc" id="L14">    public DataSeeder(UserRepository users, PasswordEncoder passwordEncoder) {</span>
+<span class="nc" id="L15">        this.users = users;</span>
+<span class="nc" id="L16">        this.passwordEncoder = passwordEncoder;</span>
+<span class="nc" id="L17">    }</span>
 
     public void seedAdmin(String name, String email, String password, String adminCode) {
-<span class="nc bnc" id="L18" title="All 2 branches missed.">        if (users.findByEmail(email) == null) {</span>
-<span class="nc" id="L19">            users.save(new Administrator(name, email,</span>
-<span class="nc" id="L20">                    passwordEncoder.hash(password), adminCode));</span>
+<span class="nc bnc" id="L20" title="All 2 branches missed.">        if (users.findByEmail(email) == null) {</span>
+<span class="nc" id="L21">            users.save(new Administrator(name, email,</span>
+<span class="nc" id="L22">                    passwordEncoder.hash(password), adminCode));</span>
         }
-<span class="nc" id="L22">    }</span>
+<span class="nc" id="L24">    }</span>
+
+    public void seedClient(String name, String email, String password,
+                           String department, String campusBlock) {
+<span class="nc bnc" id="L28" title="All 2 branches missed.">        if (users.findByEmail(email) == null) {</span>
+<span class="nc" id="L29">            users.save(new Client(name, email, passwordEncoder.hash(password),</span>
+                    department, campusBlock));
+        }
+<span class="nc" id="L32">    }</span>
+
+    public void seedFreelancer(String name, String email, String password) {
+<span class="nc bnc" id="L35" title="All 2 branches missed.">        if (users.findByEmail(email) == null) {</span>
+<span class="nc" id="L36">            users.save(new Freelancer(name, email, passwordEncoder.hash(password)));</span>
+        }
+<span class="nc" id="L38">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

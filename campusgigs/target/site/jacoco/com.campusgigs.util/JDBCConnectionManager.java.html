@@ -24,5 +24,13 @@ public final class JDBCConnectionManager {
 
 <span class="nc" id="L25">        return DriverManager.getConnection(url, user, password);</span>
     }
+
+    public static Connection getUncheckedConnection() {
+        try {
+<span class="nc" id="L30">            return getConnection();</span>
+<span class="nc" id="L31">        } catch (SQLException ex) {</span>
+<span class="nc" id="L32">            throw new IllegalStateException(&quot;Unable to open JDBC connection&quot;, ex);</span>
+        }
+    }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

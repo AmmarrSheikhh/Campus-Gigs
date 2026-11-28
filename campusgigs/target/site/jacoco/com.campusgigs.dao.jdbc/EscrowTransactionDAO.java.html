@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EscrowTransactionDAO.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">campus-gigs</a> &gt; <a href="index.source.html" class="el_package">com.campusgigs.dao.jdbc</a> &gt; <span class="el_source">EscrowTransactionDAO.java</span></div><h1>EscrowTransactionDAO.java</h1><pre class="source lang-java linenums">package com.campusgigs.dao.jdbc;
+
+import com.campusgigs.dao.EscrowRepository;
+import com.campusgigs.model.CreateGigCommand;
+import com.campusgigs.model.PaymentFailedException;
+import com.campusgigs.service.dispute.PayoutAllocation;
+import com.campusgigs.service.dispute.ResolutionStrategyRegistry;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.*;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.function.Supplier;
+
+public class EscrowTransactionDAO implements EscrowRepository {
+    private final Supplier&lt;Connection&gt; connections;
+    private final ResolutionStrategyRegistry strategies;
+
+    public EscrowTransactionDAO(Supplier&lt;Connection&gt; connections,
+<span class="fc" id="L21">                                ResolutionStrategyRegistry strategies) {</span>
+<span class="fc" id="L22">        this.connections = connections;</span>
+<span class="fc" id="L23">        this.strategies = strategies;</span>
+<span class="fc" id="L24">    }</span>
+
+    public EscrowTransactionDAO(Supplier&lt;Connection&gt; connections) {
+<span class="fc" id="L27">        this(connections, new ResolutionStrategyRegistry());</span>
+<span class="fc" id="L28">    }</span>
+
+    private void executeAtomic(Atomic action) {
+<span class="fc" id="L31">        try (Connection connection = connections.get()) {</span>
+<span class="fc" id="L32">            connection.setAutoCommit(false);</span>
+            try {
+<span class="fc" id="L34">                action.run(connection);</span>
+<span class="fc" id="L35">                connection.commit();</span>
+<span class="fc" id="L36">            } catch (Throwable ex) {</span>
+<span class="fc" id="L37">                connection.rollback();</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">                if (ex instanceof PaymentFailedException payment) throw payment;</span>
+<span class="fc" id="L39">                throw new PaymentFailedException(&quot;Payment transaction failed&quot;, ex);</span>
+<span class="fc" id="L40">            }</span>
+<span class="nc" id="L41">        } catch (SQLException ex) {</span>
+<span class="nc" id="L42">            throw new PaymentFailedException(&quot;Unable to access payment database&quot;, ex);</span>
+<span class="fc" id="L43">        }</span>
+<span class="fc" id="L44">    }</span>
+
+    @FunctionalInterface
+    private interface Atomic { void run(Connection connection) throws Exception; }
+
+    private static int exec(Connection connection, String sql, Object... parameters) throws SQLException {
+<span class="fc" id="L50">        try (PreparedStatement statement = connection.prepareStatement(sql)) {</span>
+<span class="fc bfc" id="L51" title="All 2 branches covered.">            for (int i = 0; i &lt; parameters.length; i++) statement.setObject(i + 1, parameters[i]);</span>
+<span class="fc" id="L52">            return statement.executeUpdate();</span>
+        }
+    }
+
+    private static void require(int rows, String message) {
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        if (rows != 1) throw new PaymentFailedException(message);</span>
+<span class="fc" id="L58">    }</span>
+
+    @Override
+    public int createGigWithEscrow(CreateGigCommand command) {
+<span class="fc" id="L62">        validate(command);</span>
+<span class="fc" id="L63">        final int[] gigId = {-1};</span>
+<span class="fc" id="L64">        executeAtomic(connection -&gt; {</span>
+<span class="fc" id="L65">            require(exec(connection,</span>
+                    &quot;UPDATE USERS SET token_balance = token_balance - ? &quot; +
+                            &quot;WHERE user_id = ? AND token_balance &gt;= ?&quot;,
+<span class="fc" id="L68">                    command.budget(), command.clientId(), command.budget()),</span>
+                    &quot;Insufficient balance or client not found&quot;);
+
+<span class="fc" id="L71">            String insertGig = &quot;INSERT INTO GIGS (client_id, title, description, budget_tokens, deadline, status, created_at) &quot; +</span>
+                    &quot;VALUES (?, ?, ?, ?, ?, 'OPEN', ?)&quot;;
+<span class="fc" id="L73">            try (PreparedStatement statement = connection.prepareStatement(insertGig,</span>
+                    Statement.RETURN_GENERATED_KEYS)) {
+<span class="fc" id="L75">                statement.setInt(1, command.clientId());</span>
+<span class="fc" id="L76">                statement.setString(2, command.title());</span>
+<span class="fc" id="L77">                statement.setString(3, command.description());</span>
+<span class="fc" id="L78">                statement.setBigDecimal(4, command.budget());</span>
+<span class="fc" id="L79">                statement.setObject(5, command.deadline());</span>
+<span class="fc" id="L80">                statement.setObject(6, LocalDateTime.now());</span>
+<span class="fc" id="L81">                require(statement.executeUpdate(), &quot;Gig could not be created&quot;);</span>
+<span class="fc" id="L82">                try (ResultSet keys = statement.getGeneratedKeys()) {</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">                    if (!keys.next()) throw new PaymentFailedException(&quot;Gig id was not generated&quot;);</span>
+<span class="fc" id="L84">                    gigId[0] = keys.getInt(1);</span>
+                }
+            }
+
+<span class="pc bpc" id="L88" title="1 of 2 branches missed.">            if (command.skillIds() != null) {</span>
+<span class="pc bpc" id="L89" title="1 of 2 branches missed.">                for (int skillId : command.skillIds()) {</span>
+<span class="nc" id="L90">                    require(exec(connection,</span>
+                            &quot;INSERT INTO GIG_SKILLS (gig_id, skill_id) VALUES (?, ?)&quot;,
+<span class="nc" id="L92">                            gigId[0], skillId), &quot;Gig skill could not be linked&quot;);</span>
+<span class="nc" id="L93">                }</span>
+            }
+<span class="fc" id="L95">            require(exec(connection,</span>
+                    &quot;INSERT INTO ESCROW_TRANSACTIONS (gig_id, client_id, freelancer_id, amount_tokens, status, created_at, updated_at) &quot; +
+                            &quot;VALUES (?, ?, NULL, ?, 'HELD', ?, ?)&quot;,
+<span class="fc" id="L98">                    gigId[0], command.clientId(), command.budget(), LocalDateTime.now(), LocalDateTime.now()),</span>
+                    &quot;Escrow could not be created&quot;);
+<span class="fc" id="L100">            require(exec(connection,</span>
+                    &quot;INSERT INTO LEDGER_ENTRIES (user_id, gig_id, type, amount, balance_after, created_at) &quot; +
+                            &quot;VALUES (?, ?, 'LOCK', ?, NULL, ?)&quot;,
+<span class="fc" id="L103">                    command.clientId(), gigId[0], command.budget(), LocalDateTime.now()),</span>
+                    &quot;Ledger entry could not be created&quot;);
+<span class="fc" id="L105">        });</span>
+<span class="fc" id="L106">        return gigId[0];</span>
+    }
+
+    private void validate(CreateGigCommand command) {
+<span class="pc bpc" id="L110" title="3 of 6 branches missed.">        if (command == null || command.title() == null || command.title().isBlank()) {</span>
+<span class="nc" id="L111">            throw new IllegalArgumentException(&quot;Gig title is required&quot;);</span>
+        }
+<span class="pc bpc" id="L113" title="2 of 4 branches missed.">        if (command.budget() == null || command.budget().compareTo(BigDecimal.ZERO) &lt;= 0) {</span>
+<span class="nc" id="L114">            throw new IllegalArgumentException(&quot;Budget must be positive&quot;);</span>
+        }
+<span class="pc bpc" id="L116" title="2 of 4 branches missed.">        if (command.deadline() == null || command.deadline().isBefore(LocalDateTime.now())) {</span>
+<span class="nc" id="L117">            throw new IllegalArgumentException(&quot;Deadline must be in the future&quot;);</span>
+        }
+<span class="fc" id="L119">    }</span>
+
+    @Override
+    public void cancelAndRefund(int gigId, int clientId) {
+<span class="fc" id="L123">        executeAtomic(connection -&gt; {</span>
+<span class="fc" id="L124">            require(exec(connection,</span>
+                    &quot;UPDATE GIGS SET status = 'CANCELLED' WHERE gig_id = ? AND client_id = ? AND status = 'OPEN'&quot;,
+<span class="fc" id="L126">                    gigId, clientId), &quot;Gig is not open or caller is not its client&quot;);</span>
+<span class="fc" id="L127">            require(exec(connection,</span>
+                    &quot;UPDATE ESCROW_TRANSACTIONS SET status = 'REFUNDED', updated_at = ? &quot; +
+                            &quot;WHERE gig_id = ? AND status = 'HELD'&quot;,
+<span class="fc" id="L130">                    LocalDateTime.now(), gigId), &quot;Escrow is not held&quot;);</span>
+<span class="fc" id="L131">            BigDecimal amount = escrowAmount(connection, gigId);</span>
+<span class="fc" id="L132">            require(exec(connection,</span>
+                    &quot;UPDATE USERS SET token_balance = token_balance + ? WHERE user_id = ?&quot;,
+<span class="fc" id="L134">                    amount, clientId), &quot;Client could not be refunded&quot;);</span>
+<span class="fc" id="L135">            require(exec(connection,</span>
+                    &quot;INSERT INTO LEDGER_ENTRIES (user_id, gig_id, type, amount, balance_after, created_at) &quot; +
+                            &quot;VALUES (?, ?, 'REFUND', ?, NULL, ?)&quot;,
+<span class="fc" id="L138">                    clientId, gigId, amount, LocalDateTime.now()),</span>
+                    &quot;Refund ledger entry could not be created&quot;);
+<span class="fc" id="L140">        });</span>
+<span class="fc" id="L141">    }</span>
+
+    @Override
+    public void approveAndRelease(int gigId, int clientId) {
+<span class="fc" id="L145">        executeAtomic(connection -&gt; {</span>
+<span class="fc" id="L146">            require(exec(connection,</span>
+                    &quot;UPDATE GIGS SET status = 'COMPLETED' &quot; +
+                            &quot;WHERE gig_id = ? AND client_id = ? AND status = 'SUBMITTED'&quot;,
+<span class="fc" id="L149">                    gigId, clientId), &quot;Gig is not submitted or caller is not its client&quot;);</span>
+<span class="fc" id="L150">            require(exec(connection,</span>
+                    &quot;UPDATE ESCROW_TRANSACTIONS SET status = 'RELEASED', updated_at = ? &quot; +
+                            &quot;WHERE gig_id = ? AND status = 'HELD'&quot;,
+<span class="fc" id="L153">                    LocalDateTime.now(), gigId), &quot;Escrow is frozen or not held&quot;);</span>
+<span class="fc" id="L154">            BigDecimal amount = escrowAmount(connection, gigId);</span>
+<span class="fc" id="L155">            Integer freelancerId = queryInteger(connection,</span>
+                    &quot;SELECT assigned_freelancer_id FROM GIGS WHERE gig_id = ?&quot;, gigId);
+<span class="pc bpc" id="L157" title="1 of 2 branches missed.">            if (freelancerId == null) throw new PaymentFailedException(&quot;Assigned freelancer is missing&quot;);</span>
+<span class="fc" id="L158">            require(exec(connection,</span>
+                    &quot;UPDATE USERS SET token_balance = token_balance + ? WHERE user_id = ?&quot;,
+                    amount, freelancerId), &quot;Freelancer could not be paid&quot;);
+<span class="fc" id="L161">            require(exec(connection,</span>
+                    &quot;INSERT INTO LEDGER_ENTRIES (user_id, gig_id, type, amount, balance_after, created_at) &quot; +
+                            &quot;VALUES (?, ?, 'RELEASE', ?, NULL, ?)&quot;,
+<span class="fc" id="L164">                    freelancerId, gigId, amount, LocalDateTime.now()),</span>
+                    &quot;Release ledger entry could not be created&quot;);
+<span class="fc" id="L166">        });</span>
+<span class="fc" id="L167">    }</span>
+
+    @Override
+    public void freezeForDispute(int gigId, int userId, String reason) {
+<span class="nc bnc" id="L171" title="All 4 branches missed.">        if (reason == null || reason.isBlank()) throw new IllegalArgumentException(&quot;Dispute reason is required&quot;);</span>
+<span class="nc" id="L172">        executeAtomic(connection -&gt; {</span>
+<span class="nc" id="L173">            require(exec(connection,</span>
+                    &quot;UPDATE GIGS SET status = 'DISPUTED' &quot; +
+                            &quot;WHERE gig_id = ? AND status IN ('IN_PROGRESS','SUBMITTED') &quot; +
+                            &quot;AND (client_id = ? OR assigned_freelancer_id = ?)&quot;,
+<span class="nc" id="L177">                    gigId, userId, userId), &quot;Caller cannot dispute this gig&quot;);</span>
+<span class="nc" id="L178">            require(exec(connection,</span>
+                    &quot;UPDATE ESCROW_TRANSACTIONS SET status = 'FROZEN', updated_at = ? &quot; +
+                            &quot;WHERE gig_id = ? AND status = 'HELD'&quot;,
+<span class="nc" id="L181">                    LocalDateTime.now(), gigId), &quot;Escrow is already frozen or unavailable&quot;);</span>
+<span class="nc" id="L182">            require(exec(connection,</span>
+                    &quot;INSERT INTO DISPUTES (gig_id, raised_by_user_id, reason, status, created_at) &quot; +
+                            &quot;VALUES (?, ?, ?, 'OPEN', ?)&quot;,
+<span class="nc" id="L185">                    gigId, userId, reason, LocalDateTime.now()),</span>
+                    &quot;Dispute could not be created&quot;);
+<span class="nc" id="L187">        });</span>
+<span class="nc" id="L188">    }</span>
+
+    @Override
+    public void resolveDispute(int disputeId, int adminId, String strategyCode,
+                               BigDecimal percent, String notes) {
+<span class="nc" id="L193">        executeAtomic(connection -&gt; {</span>
+<span class="nc" id="L194">            Integer gigId = queryInteger(connection,</span>
+                    &quot;SELECT gig_id FROM DISPUTES WHERE dispute_id = ? AND status = 'OPEN'&quot;,
+                    disputeId);
+<span class="nc bnc" id="L197" title="All 2 branches missed.">            if (gigId == null) throw new PaymentFailedException(&quot;Dispute is missing or resolved&quot;);</span>
+<span class="nc" id="L198">            BigDecimal amount = escrowAmount(connection, gigId);</span>
+<span class="nc" id="L199">            PayoutAllocation allocation = strategies.require(strategyCode)</span>
+<span class="nc" id="L200">                    .allocate(amount.setScale(2, RoundingMode.HALF_UP), percent);</span>
+
+<span class="nc" id="L202">            require(exec(connection,</span>
+                    &quot;UPDATE GIGS SET status = ? WHERE gig_id = ? AND status = 'DISPUTED'&quot;,
+<span class="nc" id="L204">                    allocation.targetGigState(), gigId), &quot;Gig is not disputed&quot;);</span>
+<span class="nc" id="L205">            require(exec(connection,</span>
+                    &quot;UPDATE ESCROW_TRANSACTIONS SET status = ?, updated_at = ? &quot; +
+                            &quot;WHERE gig_id = ? AND status = 'FROZEN'&quot;,
+<span class="nc" id="L208">                    allocation.targetEscrowState(), LocalDateTime.now(), gigId),</span>
+                    &quot;Frozen escrow is unavailable&quot;);
+
+<span class="nc" id="L211">            Integer clientId = queryInteger(connection, &quot;SELECT client_id FROM GIGS WHERE gig_id = ?&quot;, gigId);</span>
+<span class="nc" id="L212">            Integer freelancerId = queryInteger(connection,</span>
+<span class="nc" id="L213">                    &quot;SELECT assigned_freelancer_id FROM GIGS WHERE gig_id = ?&quot;, gigId);</span>
+
+<span class="nc bnc" id="L215" title="All 2 branches missed.">            if (allocation.freelancerAmount().signum() &gt; 0) {</span>
+<span class="nc" id="L216">                require(exec(connection,</span>
+                        &quot;UPDATE USERS SET token_balance = token_balance + ? WHERE user_id = ?&quot;,
+<span class="nc" id="L218">                        allocation.freelancerAmount(), freelancerId),</span>
+                        &quot;Freelancer payout failed&quot;);
+<span class="nc" id="L220">                require(exec(connection,</span>
+                        &quot;INSERT INTO LEDGER_ENTRIES (user_id, gig_id, type, amount, balance_after, created_at) &quot; +
+                                &quot;VALUES (?, ?, 'OVERRIDE', ?, NULL, ?)&quot;,
+<span class="nc" id="L223">                        freelancerId, gigId, allocation.freelancerAmount(), LocalDateTime.now()),</span>
+                        &quot;Freelancer override ledger entry failed&quot;);
+            }
+<span class="nc bnc" id="L226" title="All 2 branches missed.">            if (allocation.clientAmount().signum() &gt; 0) {</span>
+<span class="nc" id="L227">                require(exec(connection,</span>
+                        &quot;UPDATE USERS SET token_balance = token_balance + ? WHERE user_id = ?&quot;,
+<span class="nc" id="L229">                        allocation.clientAmount(), clientId),</span>
+                        &quot;Client payout failed&quot;);
+<span class="nc" id="L231">                require(exec(connection,</span>
+                        &quot;INSERT INTO LEDGER_ENTRIES (user_id, gig_id, type, amount, balance_after, created_at) &quot; +
+                                &quot;VALUES (?, ?, 'OVERRIDE', ?, NULL, ?)&quot;,
+<span class="nc" id="L234">                        clientId, gigId, allocation.clientAmount(), LocalDateTime.now()),</span>
+                        &quot;Client override ledger entry failed&quot;);
+            }
+<span class="nc" id="L237">            require(exec(connection,</span>
+                    &quot;UPDATE DISPUTES SET status = 'RESOLVED', resolution_notes = ?, resolved_by_admin_id = ?, resolved_at = ? &quot; +
+                            &quot;WHERE dispute_id = ? AND status = 'OPEN'&quot;,
+<span class="nc" id="L240">                    notes, adminId, LocalDateTime.now(), disputeId),</span>
+                    &quot;Dispute could not be resolved&quot;);
+<span class="nc" id="L242">        });</span>
+<span class="nc" id="L243">    }</span>
+
+    private static BigDecimal escrowAmount(Connection connection, int gigId) throws SQLException {
+<span class="fc" id="L246">        try (PreparedStatement statement = connection.prepareStatement(</span>
+                &quot;SELECT amount_tokens FROM ESCROW_TRANSACTIONS WHERE gig_id = ?&quot;)) {
+<span class="fc" id="L248">            statement.setInt(1, gigId);</span>
+<span class="fc" id="L249">            try (ResultSet result = statement.executeQuery()) {</span>
+<span class="pc bpc" id="L250" title="1 of 2 branches missed.">                if (!result.next()) throw new PaymentFailedException(&quot;Escrow not found&quot;);</span>
+<span class="fc" id="L251">                return result.getBigDecimal(1).setScale(2, RoundingMode.HALF_UP);</span>
+            }
+        }
+    }
+
+    private static Integer queryInteger(Connection connection, String sql, int id) throws SQLException {
+<span class="fc" id="L257">        try (PreparedStatement statement = connection.prepareStatement(sql)) {</span>
+<span class="fc" id="L258">            statement.setInt(1, id);</span>
+<span class="fc" id="L259">            try (ResultSet result = statement.executeQuery()) {</span>
+<span class="pc bpc" id="L260" title="1 of 2 branches missed.">                if (!result.next()) return null;</span>
+<span class="fc" id="L261">                int value = result.getInt(1);</span>
+<span class="pc bpc" id="L262" title="1 of 2 branches missed.">                return result.wasNull() ? null : value;</span>
+<span class="nc bnc" id="L263" title="All 2 branches missed.">            }</span>
+<span class="nc bnc" id="L264" title="All 2 branches missed.">        }</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

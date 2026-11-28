@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ActivitySnapshot.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">campus-gigs</a> &gt; <a href="index.source.html" class="el_package">com.campusgigs.model</a> &gt; <span class="el_source">ActivitySnapshot.java</span></div><h1>ActivitySnapshot.java</h1><pre class="source lang-java linenums">package com.campusgigs.model;
+
+import java.io.Serializable;
+import java.time.LocalDateTime;
+import java.util.List;
+
+public class ActivitySnapshot implements Serializable {
+    private static final long serialVersionUID = 1L;
+    private final String snapshotId;
+    private final LocalDateTime createdAt;
+    private final List&lt;DisputeRecord&gt; disputes;
+    private final List&lt;TransactionRecord&gt; transactions;
+
+    public ActivitySnapshot(List&lt;DisputeRecord&gt; disputes,
+<span class="fc" id="L15">                            List&lt;TransactionRecord&gt; transactions) {</span>
+<span class="fc" id="L16">        this.snapshotId = &quot;snapshot-&quot; + System.currentTimeMillis();</span>
+<span class="fc" id="L17">        this.createdAt = LocalDateTime.now();</span>
+<span class="fc" id="L18">        this.disputes = List.copyOf(disputes);</span>
+<span class="fc" id="L19">        this.transactions = List.copyOf(transactions);</span>
+<span class="fc" id="L20">    }</span>
+<span class="nc" id="L21">    public String getSnapshotId() { return snapshotId; }</span>
+<span class="nc" id="L22">    public LocalDateTime getCreatedAt() { return createdAt; }</span>
+<span class="fc" id="L23">    public List&lt;DisputeRecord&gt; getDisputes() { return disputes; }</span>
+<span class="fc" id="L24">    public List&lt;TransactionRecord&gt; getTransactions() { return transactions; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

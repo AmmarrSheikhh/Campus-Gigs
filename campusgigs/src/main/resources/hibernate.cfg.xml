@@ -37,6 +37,9 @@
         <mapping class="com.campusgigs.model.Freelancer"/>
         <mapping class="com.campusgigs.model.Skill"/>
         <mapping class="com.campusgigs.model.Administrator"/>
+        <mapping class="com.campusgigs.model.EscrowTransaction"/>
+        <mapping class="com.campusgigs.model.LedgerEntry"/>
+        <mapping class="com.campusgigs.model.Dispute"/>
 
     </session-factory>
 </hibernate-configuration>

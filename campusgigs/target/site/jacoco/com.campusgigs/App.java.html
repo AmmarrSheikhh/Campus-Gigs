@@ -6,30 +6,59 @@ import com.campusgigs.dao.hibernate.UserDAO;
 import com.campusgigs.service.AdminService;
 import com.campusgigs.service.AuthService;
 import com.campusgigs.service.ProfileService;
+import com.campusgigs.dao.hibernate.DisputeDAO;
+import com.campusgigs.dao.jdbc.EscrowTransactionDAO;
+import com.campusgigs.dao.jdbc.LedgerDAO;
+import com.campusgigs.service.DisputeService;
+import com.campusgigs.service.EscrowPaymentService;
+import com.campusgigs.service.LedgerService;
+import com.campusgigs.service.SnapshotService;
+import com.campusgigs.service.dispute.ResolutionStrategyRegistry;
 import com.campusgigs.util.HibernateUtil;
+import com.campusgigs.util.JDBCConnectionManager;
 import com.campusgigs.util.PasswordHasher;
+import com.campusgigs.util.SnapshotSerializer;
 import io.javalin.Javalin;
 
-<span class="nc" id="L13">public final class App {</span>
+<span class="nc" id="L23">public final class App {</span>
     public static void main(String[] args) {
-<span class="nc" id="L15">        HibernateUtil.getSessionFactory();</span>
-<span class="nc" id="L16">        UserDAO users = new UserDAO();</span>
-<span class="nc" id="L17">        SkillDAO skills = new SkillDAO();</span>
-<span class="nc" id="L18">        PasswordHasher passwords = new PasswordHasher();</span>
-<span class="nc" id="L19">        AuthService auth = new AuthService(users, passwords);</span>
-<span class="nc" id="L20">        ProfileService profiles = new ProfileService(users, skills);</span>
-<span class="nc" id="L21">        AdminService admin = new AdminService(users);</span>
+<span class="nc" id="L25">        HibernateUtil.getSessionFactory();</span>
+<span class="nc" id="L26">        UserDAO users = new UserDAO();</span>
+<span class="nc" id="L27">        SkillDAO skills = new SkillDAO();</span>
+<span class="nc" id="L28">        PasswordHasher passwords = new PasswordHasher();</span>
+<span class="nc" id="L29">        DataSeeder seeder = new DataSeeder(users, passwords);</span>
+<span class="nc" id="L30">        seeder.seedAdmin(&quot;Campus Gigs Admin&quot;, &quot;admin@campusgigs.local&quot;,</span>
+                &quot;Admin@123&quot;, &quot;ADMIN-001&quot;);
+<span class="nc" id="L32">        seeder.seedClient(&quot;Demo Client&quot;, &quot;client@campusgigs.local&quot;,</span>
+                &quot;Client@123&quot;, &quot;Computer Science&quot;, &quot;A&quot;);
+<span class="nc" id="L34">        seeder.seedFreelancer(&quot;Demo Freelancer&quot;, &quot;freelancer@campusgigs.local&quot;,</span>
+                &quot;Freelancer@123&quot;);
+<span class="nc" id="L36">        AuthService auth = new AuthService(users, passwords);</span>
+<span class="nc" id="L37">        ProfileService profiles = new ProfileService(users, skills);</span>
+<span class="nc" id="L38">        AdminService admin = new AdminService(users);</span>
+<span class="nc" id="L39">        ResolutionStrategyRegistry strategies = new ResolutionStrategyRegistry();</span>
+<span class="nc" id="L40">        EscrowTransactionDAO escrow = new EscrowTransactionDAO(</span>
+                JDBCConnectionManager::getUncheckedConnection, strategies);
+<span class="nc" id="L42">        LedgerDAO ledger = new LedgerDAO();</span>
+<span class="nc" id="L43">        DisputeDAO disputes = new DisputeDAO();</span>
+<span class="nc" id="L44">        EscrowPaymentService escrowService = new EscrowPaymentService(escrow);</span>
+<span class="nc" id="L45">        DisputeService disputeService = new DisputeService(escrow, strategies);</span>
+<span class="nc" id="L46">        LedgerService ledgerService = new LedgerService(ledger);</span>
+<span class="nc" id="L47">        SnapshotService snapshotService = new SnapshotService(</span>
+                disputes, ledger, new SnapshotSerializer());
 
-<span class="nc" id="L23">        Javalin app = Javalin.create(config -&gt; {</span>
-<span class="nc" id="L24">            config.staticFiles.add(&quot;/public&quot;);</span>
-<span class="nc" id="L25">        }).start(7070);</span>
+<span class="nc" id="L50">        Javalin app = Javalin.create(config -&gt; {</span>
+<span class="nc" id="L51">            config.staticFiles.add(&quot;/public&quot;);</span>
+<span class="nc" id="L52">        }).start(7070);</span>
 
-<span class="nc" id="L27">        AuthGuard.register(app);</span>
-<span class="nc" id="L28">        new AuthController(app, auth);</span>
-<span class="nc" id="L29">        new ProfileController(app, profiles, skills);</span>
-<span class="nc" id="L30">        new AdminController(app, admin);</span>
+<span class="nc" id="L54">        AuthGuard.register(app);</span>
+<span class="nc" id="L55">        new AuthController(app, auth);</span>
+<span class="nc" id="L56">        new ProfileController(app, profiles, skills);</span>
+<span class="nc" id="L57">        new AdminController(app, admin);</span>
+<span class="nc" id="L58">        new EscrowController(app, ledgerService);</span>
+<span class="nc" id="L59">        new DisputeController(app, disputeService, snapshotService, disputes);</span>
 
-<span class="nc" id="L32">        Runtime.getRuntime().addShutdownHook(new Thread(HibernateUtil::shutdown));</span>
-<span class="nc" id="L33">    }</span>
+<span class="nc" id="L61">        Runtime.getRuntime().addShutdownHook(new Thread(HibernateUtil::shutdown));</span>
+<span class="nc" id="L62">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

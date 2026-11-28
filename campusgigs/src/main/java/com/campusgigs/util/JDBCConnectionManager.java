@@ -24,4 +24,12 @@ public final class JDBCConnectionManager {
 
         return DriverManager.getConnection(url, user, password);
     }
+
+    public static Connection getUncheckedConnection() {
+        try {
+            return getConnection();
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Unable to open JDBC connection", ex);
+        }
+    }
 }

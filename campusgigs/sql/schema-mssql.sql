@@ -15,6 +15,7 @@ CREATE TABLE USERS (
     created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     CONSTRAINT ck_user_role CHECK (role IN ('CLIENT','FREELANCER','ADMINISTRATOR')),
     CONSTRAINT ck_account_status CHECK (account_status IN ('ACTIVE','SUSPENDED'))
+    ,CONSTRAINT ck_user_balance CHECK (token_balance >= 0)
 );
 
 CREATE TABLE CLIENT_PROFILES (
@@ -49,4 +50,74 @@ CREATE TABLE FREELANCER_SKILLS (
     PRIMARY KEY (freelancer_id, skill_id),
     CONSTRAINT fk_fs_freelancer FOREIGN KEY (freelancer_id) REFERENCES FREELANCER_PROFILES(freelancer_id),
     CONSTRAINT fk_fs_skill FOREIGN KEY (skill_id) REFERENCES SKILLS(skill_id)
+);
+
+CREATE TABLE GIGS (
+    gig_id INT IDENTITY PRIMARY KEY,
+    client_id INT NOT NULL,
+    assigned_freelancer_id INT NULL,
+    title VARCHAR(160) NOT NULL,
+    description NVARCHAR(MAX) NULL,
+    budget_tokens DECIMAL(12,2) NOT NULL,
+    deadline DATETIME2 NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'OPEN',
+    submission_notes NVARCHAR(MAX) NULL,
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT ck_gig_status CHECK (status IN ('OPEN','IN_PROGRESS','SUBMITTED','DISPUTED','COMPLETED','CANCELLED')),
+    CONSTRAINT fk_gig_client FOREIGN KEY (client_id) REFERENCES USERS(user_id),
+    CONSTRAINT fk_gig_freelancer FOREIGN KEY (assigned_freelancer_id) REFERENCES USERS(user_id)
+);
+
+CREATE INDEX ix_gigs_status_deadline ON GIGS(status, deadline);
+
+CREATE TABLE GIG_SKILLS (
+    gig_id INT NOT NULL,
+    skill_id INT NOT NULL,
+    PRIMARY KEY (gig_id, skill_id),
+    CONSTRAINT fk_gig_skill_gig FOREIGN KEY (gig_id) REFERENCES GIGS(gig_id),
+    CONSTRAINT fk_gig_skill_skill FOREIGN KEY (skill_id) REFERENCES SKILLS(skill_id)
+);
+
+CREATE TABLE ESCROW_TRANSACTIONS (
+    transaction_id INT IDENTITY PRIMARY KEY,
+    gig_id INT NOT NULL UNIQUE,
+    client_id INT NOT NULL,
+    freelancer_id INT NULL,
+    amount_tokens DECIMAL(12,2) NOT NULL,
+    status VARCHAR(20) NOT NULL,
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    updated_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT ck_escrow_status CHECK (status IN ('HELD','FROZEN','RELEASED','REFUNDED','SPLIT')),
+    CONSTRAINT fk_escrow_gig FOREIGN KEY (gig_id) REFERENCES GIGS(gig_id),
+    CONSTRAINT fk_escrow_client FOREIGN KEY (client_id) REFERENCES USERS(user_id),
+    CONSTRAINT fk_escrow_freelancer FOREIGN KEY (freelancer_id) REFERENCES USERS(user_id)
+);
+
+CREATE TABLE LEDGER_ENTRIES (
+    entry_id INT IDENTITY PRIMARY KEY,
+    user_id INT NOT NULL,
+    gig_id INT NOT NULL,
+    type VARCHAR(20) NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    balance_after DECIMAL(12,2) NULL,
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT ck_ledger_type CHECK (type IN ('LOCK','REFUND','RELEASE','OVERRIDE')),
+    CONSTRAINT fk_ledger_user FOREIGN KEY (user_id) REFERENCES USERS(user_id),
+    CONSTRAINT fk_ledger_gig FOREIGN KEY (gig_id) REFERENCES GIGS(gig_id)
+);
+
+CREATE TABLE DISPUTES (
+    dispute_id INT IDENTITY PRIMARY KEY,
+    gig_id INT NOT NULL,
+    raised_by_user_id INT NOT NULL,
+    reason NVARCHAR(MAX) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'OPEN',
+    resolution_notes NVARCHAR(MAX) NULL,
+    resolved_by_admin_id INT NULL,
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    resolved_at DATETIME2 NULL,
+    CONSTRAINT ck_dispute_status CHECK (status IN ('OPEN','RESOLVED')),
+    CONSTRAINT fk_dispute_gig FOREIGN KEY (gig_id) REFERENCES GIGS(gig_id),
+    CONSTRAINT fk_dispute_user FOREIGN KEY (raised_by_user_id) REFERENCES USERS(user_id),
+    CONSTRAINT fk_dispute_admin FOREIGN KEY (resolved_by_admin_id) REFERENCES USERS(user_id)
 );
