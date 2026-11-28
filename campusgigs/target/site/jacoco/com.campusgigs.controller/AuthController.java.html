@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">campus-gigs</a> &gt; <a href="index.source.html" class="el_package">com.campusgigs.controller</a> &gt; <span class="el_source">AuthController.java</span></div><h1>AuthController.java</h1><pre class="source lang-java linenums">package com.campusgigs.controller;
+
+import com.campusgigs.controller.dto.AuthDtos.*;
+import com.campusgigs.model.User;
+import com.campusgigs.service.AuthService;
+import io.javalin.Javalin;
+import java.util.Map;
+
+public final class AuthController {
+<span class="nc" id="L10">    public AuthController(Javalin app, AuthService auth) {</span>
+<span class="nc" id="L11">        app.post(&quot;/api/register&quot;, ctx -&gt; {</span>
+            try {
+<span class="nc" id="L13">                RegisterRequest req = ctx.bodyAsClass(RegisterRequest.class);</span>
+<span class="nc" id="L14">                Map&lt;String, String&gt; profile = Map.of(</span>
+<span class="nc bnc" id="L15" title="All 2 branches missed.">                        &quot;department&quot;, req.department() == null ? &quot;&quot; : req.department(),</span>
+<span class="nc bnc" id="L16" title="All 2 branches missed.">                        &quot;campusBlock&quot;, req.campusBlock() == null ? &quot;&quot; : req.campusBlock());</span>
+<span class="nc" id="L17">                User user = auth.register(req.role(), req.fullName(), req.email(),</span>
+<span class="nc" id="L18">                        req.password(), profile);</span>
+<span class="nc" id="L19">                ctx.status(201).json(Map.of(&quot;userId&quot;, user.getUserId(),</span>
+<span class="nc" id="L20">                        &quot;role&quot;, user.roleCode(), &quot;dashboard&quot;, user.dashboardRoute()));</span>
+<span class="nc" id="L21">            } catch (Exception ex) {</span>
+<span class="nc" id="L22">                ErrorMapper.handle(ctx, ex);</span>
+            }
+<span class="nc" id="L24">        });</span>
+<span class="nc" id="L25">        app.post(&quot;/api/login&quot;, ctx -&gt; {</span>
+            try {
+<span class="nc" id="L27">                LoginRequest req = ctx.bodyAsClass(LoginRequest.class);</span>
+<span class="nc" id="L28">                User user = auth.login(req.email(), req.password());</span>
+<span class="nc bnc" id="L29" title="All 2 branches missed.">                if (user == null) {</span>
+<span class="nc" id="L30">                    ctx.status(403).json(Map.of(&quot;error&quot;, &quot;Invalid credentials or suspended account&quot;));</span>
+<span class="nc" id="L31">                    return;</span>
+                }
+<span class="nc" id="L33">                ctx.sessionAttribute(&quot;userId&quot;, user.getUserId());</span>
+<span class="nc" id="L34">                ctx.sessionAttribute(&quot;role&quot;, user.roleCode());</span>
+<span class="nc" id="L35">                ctx.json(Map.of(&quot;userId&quot;, user.getUserId(), &quot;role&quot;, user.roleCode(),</span>
+<span class="nc" id="L36">                        &quot;dashboard&quot;, user.dashboardRoute()));</span>
+<span class="nc" id="L37">            } catch (Exception ex) {</span>
+<span class="nc" id="L38">                ErrorMapper.handle(ctx, ex);</span>
+            }
+<span class="nc" id="L40">        });</span>
+<span class="nc" id="L41">        app.post(&quot;/api/logout&quot;, ctx -&gt; {</span>
+<span class="nc" id="L42">            ctx.req().getSession().invalidate();</span>
+<span class="nc" id="L43">            ctx.status(204);</span>
+<span class="nc" id="L44">        });</span>
+<span class="nc" id="L45">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

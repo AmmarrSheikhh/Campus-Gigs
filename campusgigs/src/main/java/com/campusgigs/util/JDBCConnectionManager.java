@@ -11,7 +11,7 @@ public final class JDBCConnectionManager {
 
         String url = System.getenv().getOrDefault(
                 "CAMPUS_GIGS_DB_URL",
-                "jdbc:mysql://localhost:3306/campus_gigs?useSSL=false&serverTimezone=UTC"
+                "jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true"
         );
 
         String user = System.getenv().getOrDefault(
@@ -23,5 +23,13 @@ public final class JDBCConnectionManager {
         );
 
         return DriverManager.getConnection(url, user, password);
+    }
+
+    public static Connection getUncheckedConnection() {
+        try {
+            return getConnection();
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Unable to open JDBC connection", ex);
+        }
     }
 }

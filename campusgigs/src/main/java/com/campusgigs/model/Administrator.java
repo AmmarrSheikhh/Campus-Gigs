@@ -4,18 +4,19 @@ package com.campusgigs.model;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "ADMINISTRATORS")
+@Table(name = "ADMIN_PROFILES")
 @DiscriminatorValue("ADMINISTRATOR")
 @PrimaryKeyJoinColumn(name = "admin_id")
 public class Administrator extends User {
 
-    @Transient
+    @Column(name = "admin_code", length = 40, nullable = false)
     private String adminCode;
 
     protected Administrator() {}
 
-    public Administrator(String name, String email, String hash) {
+    public Administrator(String name, String email, String hash, String adminCode) {
         super(name, email, hash);
+        this.adminCode = adminCode;
     }
 
     public String getAdminCode() {
@@ -26,9 +27,7 @@ public class Administrator extends User {
         adminCode = v;
     }
 
-    @Override
-    protected UserRole inferRole() {
-        return UserRole.ADMINISTRATOR;
-    }
+    @Override public String roleCode() { return "ADMINISTRATOR"; }
+    @Override public String dashboardRoute() { return "/admin"; }
 }
 

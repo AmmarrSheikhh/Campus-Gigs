@@ -40,8 +40,6 @@ public class Client extends User {
         campusBlock = v;
     }
 
-    @Override
-    protected UserRole inferRole() {
-        return UserRole.CLIENT;
-    }
+    @Override public String roleCode() { return "CLIENT"; }
+    @Override public String dashboardRoute() { return "/client"; }
 }

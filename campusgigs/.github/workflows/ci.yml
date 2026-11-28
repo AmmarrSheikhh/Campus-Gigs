@@ -1,0 +1,45 @@
+name: Campus Gigs CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - run: ./mvnw test
+      - name: Publish JUnit summary
+        if: always()
+        run: |
+          find target/surefire-reports -name '*.txt' -exec cat {} \;
+
+  mssql-integration:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: 'Str0ng!Passw0rd'
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Run MSSQL integration profile
+        env:
+          CAMPUS_GIGS_DB_URL: jdbc:sqlserver://localhost:1433;databaseName=master;encrypt=true;trustServerCertificate=true
+          CAMPUS_GIGS_DB_USER: sa
+          CAMPUS_GIGS_DB_PASSWORD: Str0ng!Passw0rd
+        run: ./mvnw -B verify -Pmssql

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HibernateUtil.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">campus-gigs</a> &gt; <a href="index.source.html" class="el_package">com.campusgigs.util</a> &gt; <span class="el_source">HibernateUtil.java</span></div><h1>HibernateUtil.java</h1><pre class="source lang-java linenums">
+package com.campusgigs.util;
+
+import org.hibernate.SessionFactory;
+import org.hibernate.cfg.Configuration;
+
+public final class HibernateUtil {
+
+<span class="nc" id="L9">    private static final SessionFactory SESSION_FACTORY =</span>
+<span class="nc" id="L10">            buildSessionFactory();</span>
+
+    private HibernateUtil() {}
+
+    private static SessionFactory buildSessionFactory() {
+
+        try {
+<span class="nc" id="L17">            Configuration config =</span>
+<span class="nc" id="L18">                    new Configuration().configure(&quot;hibernate.cfg.xml&quot;);</span>
+
+<span class="nc" id="L20">            String testUrl = System.getenv(&quot;CAMPUS_GIGS_TEST_H2&quot;);</span>
+<span class="nc bnc" id="L21" title="All 2 branches missed.">            if (&quot;true&quot;.equalsIgnoreCase(testUrl)) {</span>
+<span class="nc" id="L22">                config.setProperty(&quot;hibernate.connection.driver_class&quot;, &quot;org.h2.Driver&quot;);</span>
+<span class="nc" id="L23">                config.setProperty(&quot;hibernate.connection.url&quot;,</span>
+<span class="nc" id="L24">                        &quot;jdbc:h2:mem:test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1&quot;);</span>
+<span class="nc" id="L25">                config.setProperty(&quot;hibernate.connection.username&quot;, &quot;sa&quot;);</span>
+<span class="nc" id="L26">                config.setProperty(&quot;hibernate.connection.password&quot;, &quot;&quot;);</span>
+<span class="nc" id="L27">                config.setProperty(&quot;hibernate.dialect&quot;, &quot;org.hibernate.dialect.H2Dialect&quot;);</span>
+<span class="nc" id="L28">                config.setProperty(&quot;hibernate.hbm2ddl.auto&quot;, &quot;create-drop&quot;);</span>
+<span class="nc" id="L29">                return config.buildSessionFactory();</span>
+            }
+
+<span class="nc" id="L32">            config.setProperty(&quot;hibernate.connection.url&quot;,</span>
+<span class="nc" id="L33">                    System.getenv().getOrDefault(&quot;CAMPUS_GIGS_DB_URL&quot;,</span>
+<span class="nc" id="L34">                            &quot;jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true&quot;));</span>
+
+<span class="nc" id="L36">            config.setProperty(</span>
+<span class="nc" id="L37">                    &quot;hibernate.connection.username&quot;,</span>
+<span class="nc" id="L38">                    System.getenv().getOrDefault(</span>
+<span class="nc" id="L39">                            &quot;CAMPUS_GIGS_DB_USER&quot;, &quot;root&quot;</span>
+                    )
+            );
+
+<span class="nc" id="L43">            config.setProperty(</span>
+<span class="nc" id="L44">                    &quot;hibernate.connection.password&quot;,</span>
+<span class="nc" id="L45">                    System.getenv().getOrDefault(</span>
+<span class="nc" id="L46">                            &quot;CAMPUS_GIGS_DB_PASSWORD&quot;, &quot;&quot;</span>
+                    )
+            );
+
+<span class="nc" id="L50">            return config.buildSessionFactory();</span>
+
+<span class="nc" id="L52">        } catch (Throwable ex) {</span>
+<span class="nc" id="L53">            throw new ExceptionInInitializerError(ex);</span>
+        }
+    }
+
+    public static SessionFactory getSessionFactory() {
+<span class="nc" id="L58">        return SESSION_FACTORY;</span>
+    }
+
+    public static void shutdown() {
+<span class="nc bnc" id="L62" title="All 2 branches missed.">        if (!SESSION_FACTORY.isClosed()) {</span>
+<span class="nc" id="L63">            SESSION_FACTORY.close();</span>
+        }
+<span class="nc" id="L65">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

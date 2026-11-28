@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ResolutionStrategyRegistry.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">campus-gigs</a> &gt; <a href="index.source.html" class="el_package">com.campusgigs.service.dispute</a> &gt; <span class="el_source">ResolutionStrategyRegistry.java</span></div><h1>ResolutionStrategyRegistry.java</h1><pre class="source lang-java linenums">package com.campusgigs.service.dispute;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class ResolutionStrategyRegistry {
+<span class="fc" id="L7">    private final Map&lt;String, ResolutionStrategy&gt; strategies = new LinkedHashMap&lt;&gt;();</span>
+
+<span class="fc" id="L9">    public ResolutionStrategyRegistry() {</span>
+<span class="fc" id="L10">        register(new ReleaseStrategy());</span>
+<span class="fc" id="L11">        register(new RefundStrategy());</span>
+<span class="fc" id="L12">        register(new SplitStrategy());</span>
+<span class="fc" id="L13">    }</span>
+    public void register(ResolutionStrategy strategy) {
+<span class="fc" id="L15">        strategies.put(strategy.typeCode(), strategy);</span>
+<span class="fc" id="L16">    }</span>
+    public ResolutionStrategy require(String code) {
+<span class="pc bpc" id="L18" title="1 of 2 branches missed.">        ResolutionStrategy strategy = strategies.get(code == null ? null : code.toUpperCase());</span>
+<span class="fc bfc" id="L19" title="All 2 branches covered.">        if (strategy == null) throw new IllegalArgumentException(&quot;Unknown resolution strategy&quot;);</span>
+<span class="fc" id="L20">        return strategy;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

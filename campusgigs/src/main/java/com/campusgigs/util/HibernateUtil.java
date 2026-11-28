@@ -17,13 +17,21 @@ public final class HibernateUtil {
             Configuration config =
                     new Configuration().configure("hibernate.cfg.xml");
 
-            config.setProperty(
-                    "hibernate.connection.url",
-                    System.getenv().getOrDefault(
-                            "CAMPUS_GIGS_DB_URL",
-                            "jdbc:mysql://localhost:3306/campus_gigs?useSSL=false&serverTimezone=UTC"
-                    )
-            );
+            String testUrl = System.getenv("CAMPUS_GIGS_TEST_H2");
+            if ("true".equalsIgnoreCase(testUrl)) {
+                config.setProperty("hibernate.connection.driver_class", "org.h2.Driver");
+                config.setProperty("hibernate.connection.url",
+                        "jdbc:h2:mem:test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1");
+                config.setProperty("hibernate.connection.username", "sa");
+                config.setProperty("hibernate.connection.password", "");
+                config.setProperty("hibernate.dialect", "org.hibernate.dialect.H2Dialect");
+                config.setProperty("hibernate.hbm2ddl.auto", "create-drop");
+                return config.buildSessionFactory();
+            }
+
+            config.setProperty("hibernate.connection.url",
+                    System.getenv().getOrDefault("CAMPUS_GIGS_DB_URL",
+                            "jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true"));
 
             config.setProperty(
                     "hibernate.connection.username",

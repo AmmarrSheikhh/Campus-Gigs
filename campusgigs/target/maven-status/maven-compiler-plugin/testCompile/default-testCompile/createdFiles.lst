@@ -1,0 +1,9 @@
+com\campusgigs\test\AuthServiceTest$FakeUserRepository.class
+com\campusgigs\test\SnapshotServiceTest$EmptyDisputes.class
+com\campusgigs\test\SnapshotServiceTest$LedgerRead.class
+com\campusgigs\test\DisputeServiceTest.class
+com\campusgigs\test\AuthServiceTest.class
+com\campusgigs\test\SnapshotServiceTest.class
+com\campusgigs\test\DisputeServiceTest$NoOpEscrow.class
+com\campusgigs\test\ArchitectureProofTest.class
+com\campusgigs\test\EscrowTransactionDAOTest.class

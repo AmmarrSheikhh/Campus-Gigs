@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserDAO.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">campus-gigs</a> &gt; <a href="index.source.html" class="el_package">com.campusgigs.dao.hibernate</a> &gt; <span class="el_source">UserDAO.java</span></div><h1>UserDAO.java</h1><pre class="source lang-java linenums">package com.campusgigs.dao.hibernate;
+
+import com.campusgigs.dao.UserRepository;
+import com.campusgigs.model.User;
+import com.campusgigs.util.HibernateUtil;
+import org.hibernate.Session;
+import org.hibernate.Transaction;
+import java.util.List;
+import java.util.Locale;
+
+<span class="nc" id="L11">public class UserDAO implements UserRepository {</span>
+    @Override public void save(User user) {
+<span class="nc" id="L13">        inTransaction(session -&gt; session.persist(user));</span>
+<span class="nc" id="L14">    }</span>
+
+    @Override public User findByEmail(String email) {
+<span class="nc" id="L17">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
+<span class="nc" id="L18">            return session.createQuery(&quot;from User u where lower(u.email) = :email&quot;, User.class)</span>
+<span class="nc" id="L19">                    .setParameter(&quot;email&quot;, email.toLowerCase(Locale.ROOT))</span>
+<span class="nc" id="L20">                    .uniqueResult();</span>
+        }
+    }
+
+    @Override public User findById(int id) {
+<span class="nc" id="L25">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
+<span class="nc" id="L26">            return session.get(User.class, id);</span>
+        }
+    }
+
+    @Override public List&lt;User&gt; findAll() {
+<span class="nc" id="L31">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
+<span class="nc" id="L32">            return session.createQuery(&quot;from User u order by u.userId&quot;, User.class).list();</span>
+        }
+    }
+
+    @Override public void updateProfile(User user) {
+<span class="nc" id="L37">        inTransaction(session -&gt; session.merge(user));</span>
+<span class="nc" id="L38">    }</span>
+
+    @Override public void updateStatus(int id, String status) {
+<span class="nc" id="L41">        inTransaction(session -&gt; {</span>
+<span class="nc" id="L42">            User user = session.get(User.class, id);</span>
+<span class="nc bnc" id="L43" title="All 2 branches missed.">            if (user == null) throw new IllegalArgumentException(&quot;User not found&quot;);</span>
+<span class="nc" id="L44">            user.setAccountStatus(status);</span>
+<span class="nc" id="L45">        });</span>
+<span class="nc" id="L46">    }</span>
+
+    private void inTransaction(java.util.function.Consumer&lt;Session&gt; action) {
+<span class="nc" id="L49">        Transaction transaction = null;</span>
+<span class="nc" id="L50">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
+<span class="nc" id="L51">            transaction = session.beginTransaction();</span>
+<span class="nc" id="L52">            action.accept(session);</span>
+<span class="nc" id="L53">            transaction.commit();</span>
+<span class="nc" id="L54">        } catch (RuntimeException ex) {</span>
+<span class="nc bnc" id="L55" title="All 4 branches missed.">            if (transaction != null &amp;&amp; transaction.isActive()) transaction.rollback();</span>
+<span class="nc" id="L56">            throw ex;</span>
+        }
+<span class="nc" id="L58">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
