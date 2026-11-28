@@ -15,13 +15,13 @@ public class Dispute {
     private int raisedBy;
     @Column(columnDefinition = &quot;NVARCHAR(MAX)&quot;, nullable = false)
     private String reason;
-<span class="nc" id="L18">    @Column(length = 20, nullable = false)</span>
-    private String status = &quot;OPEN&quot;;
+    @Column(length = 20, nullable = false)
+<span class="nc" id="L19">    private String status = &quot;OPEN&quot;;</span>
     @Column(name = &quot;resolution_notes&quot;, columnDefinition = &quot;NVARCHAR(MAX)&quot;)
     private String resolutionNotes;
     @Column(name = &quot;resolved_by&quot;)
     private Integer resolvedBy;
-<span class="nc" id="L24">    @Column(name = &quot;created_at&quot;, updatable = false)</span>
+    @Column(name = &quot;created_at&quot;, updatable = false)
 <span class="nc" id="L25">    private LocalDateTime createdAt = LocalDateTime.now();</span>
     @Column(name = &quot;resolved_at&quot;)
     private LocalDateTime resolvedAt;

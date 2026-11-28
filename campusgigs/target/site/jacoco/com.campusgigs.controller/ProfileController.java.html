@@ -20,7 +20,7 @@ public final class ProfileController {
 <span class="nc" id="L20">                ctx.status(204);</span>
 <span class="nc" id="L21">            } catch (Exception ex) {</span>
 <span class="nc" id="L22">                ErrorMapper.handle(ctx, ex);</span>
-<span class="nc" id="L23">            }</span>
+            }
 <span class="nc" id="L24">        });</span>
 <span class="nc" id="L25">        app.delete(&quot;/api/freelancer/skills/{id}&quot;, ctx -&gt; {</span>
 <span class="nc" id="L26">            Integer userId = ctx.sessionAttribute(&quot;userId&quot;);</span>

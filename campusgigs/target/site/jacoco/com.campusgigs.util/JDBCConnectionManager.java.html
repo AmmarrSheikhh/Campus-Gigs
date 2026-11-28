@@ -10,16 +10,16 @@ public final class JDBCConnectionManager {
     public static Connection getConnection() throws SQLException {
 
 <span class="nc" id="L12">        String url = System.getenv().getOrDefault(</span>
-                &quot;CAMPUS_GIGS_DB_URL&quot;,
-                &quot;jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true&quot;
+<span class="nc" id="L13">                &quot;CAMPUS_GIGS_DB_URL&quot;,</span>
+<span class="nc" id="L14">                &quot;jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true&quot;</span>
         );
 
 <span class="nc" id="L17">        String user = System.getenv().getOrDefault(</span>
-                &quot;CAMPUS_GIGS_DB_USER&quot;, &quot;root&quot;
+<span class="nc" id="L18">                &quot;CAMPUS_GIGS_DB_USER&quot;, &quot;root&quot;</span>
         );
 
 <span class="nc" id="L21">        String password = System.getenv().getOrDefault(</span>
-                &quot;CAMPUS_GIGS_DB_PASSWORD&quot;, &quot;&quot;
+<span class="nc" id="L22">                &quot;CAMPUS_GIGS_DB_PASSWORD&quot;, &quot;&quot;</span>
         );
 
 <span class="nc" id="L25">        return DriverManager.getConnection(url, user, password);</span>

@@ -20,7 +20,7 @@ public final class AuthController {
 <span class="nc" id="L20">                        &quot;role&quot;, user.roleCode(), &quot;dashboard&quot;, user.dashboardRoute()));</span>
 <span class="nc" id="L21">            } catch (Exception ex) {</span>
 <span class="nc" id="L22">                ErrorMapper.handle(ctx, ex);</span>
-<span class="nc" id="L23">            }</span>
+            }
 <span class="nc" id="L24">        });</span>
 <span class="nc" id="L25">        app.post(&quot;/api/login&quot;, ctx -&gt; {</span>
             try {
@@ -36,7 +36,7 @@ public final class AuthController {
 <span class="nc" id="L36">                        &quot;dashboard&quot;, user.dashboardRoute()));</span>
 <span class="nc" id="L37">            } catch (Exception ex) {</span>
 <span class="nc" id="L38">                ErrorMapper.handle(ctx, ex);</span>
-<span class="nc" id="L39">            }</span>
+            }
 <span class="nc" id="L40">        });</span>
 <span class="nc" id="L41">        app.post(&quot;/api/logout&quot;, ctx -&gt; {</span>
 <span class="nc" id="L42">            ctx.req().getSession().invalidate();</span>

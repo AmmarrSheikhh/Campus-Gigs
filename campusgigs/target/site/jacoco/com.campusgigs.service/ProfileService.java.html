@@ -34,7 +34,7 @@ public class ProfileService {
 <span class="nc bnc" id="L34" title="All 2 branches missed.">        if (skillNames != null) {</span>
 <span class="nc bnc" id="L35" title="All 2 branches missed.">            for (String name : skillNames) {</span>
 <span class="nc bnc" id="L36" title="All 4 branches missed.">                if (name != null &amp;&amp; !name.isBlank()) selected.add(skills.findOrCreate(name.trim()));</span>
-<span class="nc" id="L37">            }</span>
+            }
         }
 <span class="nc" id="L39">        freelancer.setSkills(selected);</span>
 <span class="nc" id="L40">        users.updateProfile(freelancer);</span>

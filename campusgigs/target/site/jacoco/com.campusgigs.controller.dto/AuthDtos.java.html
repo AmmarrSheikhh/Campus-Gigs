@@ -1,12 +1,12 @@
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthDtos.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">campus-gigs</a> &gt; <a href="index.source.html" class="el_package">com.campusgigs.controller.dto</a> &gt; <span class="el_source">AuthDtos.java</span></div><h1>AuthDtos.java</h1><pre class="source lang-java linenums">package com.campusgigs.controller.dto;
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthDtos.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">campus-gigs</a> &gt; <a href="index.source.html" class="el_package">com.campusgigs.controller.dto</a> &gt; <span class="el_source">AuthDtos.java</span></div><h1>AuthDtos.java</h1><pre class="source lang-java linenums"><span class="nc" id="L1">package com.campusgigs.controller.dto;</span>
 
 public final class AuthDtos {
     private AuthDtos() {}
-<span class="nc" id="L5">    public record RegisterRequest(String role, String fullName, String email,</span>
+    public record RegisterRequest(String role, String fullName, String email,
                                   String password, String department, String campusBlock) {}
-<span class="nc" id="L7">    public record LoginRequest(String email, String password) {}</span>
-<span class="nc" id="L8">    public record ProfileRequest(String bio, java.math.BigDecimal hourlyRate,</span>
+    public record LoginRequest(String email, String password) {}
+    public record ProfileRequest(String bio, java.math.BigDecimal hourlyRate,
                                  java.util.List&lt;String&gt; skills) {}
-<span class="nc" id="L10">    public record StatusRequest(String status) {}</span>
+    public record StatusRequest(String status) {}
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

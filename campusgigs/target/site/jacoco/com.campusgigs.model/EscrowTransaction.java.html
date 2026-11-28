@@ -20,9 +20,9 @@ public class EscrowTransaction {
     private BigDecimal amount;
     @Column(length = 20, nullable = false)
     private String status;
-<span class="nc" id="L23">    @Column(name = &quot;created_at&quot;, updatable = false)</span>
+    @Column(name = &quot;created_at&quot;, updatable = false)
 <span class="nc" id="L24">    private LocalDateTime createdAt = LocalDateTime.now();</span>
-<span class="nc" id="L25">    @Column(name = &quot;updated_at&quot;)</span>
+    @Column(name = &quot;updated_at&quot;)
 <span class="nc" id="L26">    private LocalDateTime updatedAt = LocalDateTime.now();</span>
 
 <span class="nc" id="L28">    protected EscrowTransaction() {}</span>

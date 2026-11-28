@@ -22,8 +22,8 @@ public class Skill implements Serializable {
     )
     private String skillName;
 
-<span class="nc" id="L25">    @ManyToMany(mappedBy = &quot;skills&quot;)</span>
-    private Set&lt;Freelancer&gt; freelancers = new HashSet&lt;&gt;();
+    @ManyToMany(mappedBy = &quot;skills&quot;)
+<span class="nc" id="L26">    private Set&lt;Freelancer&gt; freelancers = new HashSet&lt;&gt;();</span>
 
 <span class="nc" id="L28">    protected Skill() {}</span>
 
@@ -45,9 +45,9 @@ public class Skill implements Serializable {
 
     @Override
     public boolean equals(Object o) {
-<span class="nc bnc" id="L48" title="All 4 branches missed.">        return this == o ||</span>
+<span class="nc bnc" id="L48" title="All 2 branches missed.">        return this == o ||</span>
 <span class="nc bnc" id="L49" title="All 2 branches missed.">                (o instanceof Skill s &amp;&amp;</span>
-                        skillName != null &amp;&amp;
+<span class="nc bnc" id="L50" title="All 2 branches missed.">                        skillName != null &amp;&amp;</span>
 <span class="nc bnc" id="L51" title="All 2 branches missed.">                        skillName.equalsIgnoreCase(s.skillName));</span>
     }
 

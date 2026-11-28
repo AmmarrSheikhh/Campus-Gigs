@@ -7,17 +7,17 @@ import java.math.BigDecimal;
 public class EscrowPaymentService {
     private final EscrowRepository escrow;
 
-<span class="nc" id="L10">    public EscrowPaymentService(EscrowRepository escrow) {</span>
-<span class="nc" id="L11">        this.escrow = escrow;</span>
-<span class="nc" id="L12">    }</span>
+<span class="fc" id="L10">    public EscrowPaymentService(EscrowRepository escrow) {</span>
+<span class="fc" id="L11">        this.escrow = escrow;</span>
+<span class="fc" id="L12">    }</span>
     public int createGig(CreateGigCommand command) {
 <span class="nc" id="L14">        return escrow.createGigWithEscrow(command);</span>
     }
-<span class="nc" id="L16">    public void cancel(int gigId, int clientId) { escrow.cancelAndRefund(gigId, clientId); }</span>
-<span class="nc" id="L17">    public void approve(int gigId, int clientId) { escrow.approveAndRelease(gigId, clientId); }</span>
+<span class="fc" id="L16">    public void cancel(int gigId, int clientId) { escrow.cancelAndRefund(gigId, clientId); }</span>
+<span class="fc" id="L17">    public void approve(int gigId, int clientId) { escrow.approveAndRelease(gigId, clientId); }</span>
     public void freeze(int gigId, int userId, String reason) {
-<span class="nc" id="L19">        escrow.freezeForDispute(gigId, userId, reason);</span>
-<span class="nc" id="L20">    }</span>
+<span class="fc" id="L19">        escrow.freezeForDispute(gigId, userId, reason);</span>
+<span class="fc" id="L20">    }</span>
     public void resolve(int disputeId, int adminId, String code,
                         BigDecimal percent, String notes) {
 <span class="nc" id="L23">        escrow.resolveDispute(disputeId, adminId, code, percent, notes);</span>

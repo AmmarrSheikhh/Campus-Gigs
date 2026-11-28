@@ -16,7 +16,7 @@ public class ResolutionStrategyRegistry {
 <span class="fc" id="L16">    }</span>
     public ResolutionStrategy require(String code) {
 <span class="pc bpc" id="L18" title="1 of 2 branches missed.">        ResolutionStrategy strategy = strategies.get(code == null ? null : code.toUpperCase());</span>
-<span class="pc bpc" id="L19" title="1 of 2 branches missed.">        if (strategy == null) throw new IllegalArgumentException(&quot;Unknown resolution strategy&quot;);</span>
+<span class="fc bfc" id="L19" title="All 2 branches covered.">        if (strategy == null) throw new IllegalArgumentException(&quot;Unknown resolution strategy&quot;);</span>
 <span class="fc" id="L20">        return strategy;</span>
     }
 }

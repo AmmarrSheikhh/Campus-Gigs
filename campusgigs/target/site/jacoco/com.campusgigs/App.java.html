@@ -28,24 +28,24 @@ import io.javalin.Javalin;
 <span class="nc" id="L28">        PasswordHasher passwords = new PasswordHasher();</span>
 <span class="nc" id="L29">        DataSeeder seeder = new DataSeeder(users, passwords);</span>
 <span class="nc" id="L30">        seeder.seedAdmin(&quot;Campus Gigs Admin&quot;, &quot;admin@campusgigs.local&quot;,</span>
-                &quot;Admin@123&quot;, &quot;ADMIN-001&quot;);
+<span class="nc" id="L31">                &quot;Admin@123&quot;, &quot;ADMIN-001&quot;);</span>
 <span class="nc" id="L32">        seeder.seedClient(&quot;Demo Client&quot;, &quot;client@campusgigs.local&quot;,</span>
-                &quot;Client@123&quot;, &quot;Computer Science&quot;, &quot;A&quot;);
+<span class="nc" id="L33">                &quot;Client@123&quot;, &quot;Computer Science&quot;, &quot;A&quot;);</span>
 <span class="nc" id="L34">        seeder.seedFreelancer(&quot;Demo Freelancer&quot;, &quot;freelancer@campusgigs.local&quot;,</span>
-                &quot;Freelancer@123&quot;);
+<span class="nc" id="L35">                &quot;Freelancer@123&quot;);</span>
 <span class="nc" id="L36">        AuthService auth = new AuthService(users, passwords);</span>
 <span class="nc" id="L37">        ProfileService profiles = new ProfileService(users, skills);</span>
 <span class="nc" id="L38">        AdminService admin = new AdminService(users);</span>
 <span class="nc" id="L39">        ResolutionStrategyRegistry strategies = new ResolutionStrategyRegistry();</span>
 <span class="nc" id="L40">        EscrowTransactionDAO escrow = new EscrowTransactionDAO(</span>
-                JDBCConnectionManager::getUncheckedConnection, strategies);
+<span class="nc" id="L41">                JDBCConnectionManager::getUncheckedConnection, strategies);</span>
 <span class="nc" id="L42">        LedgerDAO ledger = new LedgerDAO();</span>
 <span class="nc" id="L43">        DisputeDAO disputes = new DisputeDAO();</span>
 <span class="nc" id="L44">        EscrowPaymentService escrowService = new EscrowPaymentService(escrow);</span>
 <span class="nc" id="L45">        DisputeService disputeService = new DisputeService(escrow, strategies);</span>
 <span class="nc" id="L46">        LedgerService ledgerService = new LedgerService(ledger);</span>
 <span class="nc" id="L47">        SnapshotService snapshotService = new SnapshotService(</span>
-                disputes, ledger, new SnapshotSerializer());
+<span class="nc" id="L48">                disputes, ledger, new SnapshotSerializer());</span>
 
 <span class="nc" id="L50">        Javalin app = Javalin.create(config -&gt; {</span>
 <span class="nc" id="L51">            config.staticFiles.add(&quot;/public&quot;);</span>

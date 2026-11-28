@@ -21,7 +21,7 @@ public final class HibernateUtil {
 <span class="nc bnc" id="L21" title="All 2 branches missed.">            if (&quot;true&quot;.equalsIgnoreCase(testUrl)) {</span>
 <span class="nc" id="L22">                config.setProperty(&quot;hibernate.connection.driver_class&quot;, &quot;org.h2.Driver&quot;);</span>
 <span class="nc" id="L23">                config.setProperty(&quot;hibernate.connection.url&quot;,</span>
-                        &quot;jdbc:h2:mem:test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1&quot;);
+<span class="nc" id="L24">                        &quot;jdbc:h2:mem:test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1&quot;);</span>
 <span class="nc" id="L25">                config.setProperty(&quot;hibernate.connection.username&quot;, &quot;sa&quot;);</span>
 <span class="nc" id="L26">                config.setProperty(&quot;hibernate.connection.password&quot;, &quot;&quot;);</span>
 <span class="nc" id="L27">                config.setProperty(&quot;hibernate.dialect&quot;, &quot;org.hibernate.dialect.H2Dialect&quot;);</span>
@@ -31,19 +31,19 @@ public final class HibernateUtil {
 
 <span class="nc" id="L32">            config.setProperty(&quot;hibernate.connection.url&quot;,</span>
 <span class="nc" id="L33">                    System.getenv().getOrDefault(&quot;CAMPUS_GIGS_DB_URL&quot;,</span>
-                            &quot;jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true&quot;));
+<span class="nc" id="L34">                            &quot;jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true&quot;));</span>
 
 <span class="nc" id="L36">            config.setProperty(</span>
-                    &quot;hibernate.connection.username&quot;,
+<span class="nc" id="L37">                    &quot;hibernate.connection.username&quot;,</span>
 <span class="nc" id="L38">                    System.getenv().getOrDefault(</span>
-                            &quot;CAMPUS_GIGS_DB_USER&quot;, &quot;root&quot;
+<span class="nc" id="L39">                            &quot;CAMPUS_GIGS_DB_USER&quot;, &quot;root&quot;</span>
                     )
             );
 
 <span class="nc" id="L43">            config.setProperty(</span>
-                    &quot;hibernate.connection.password&quot;,
+<span class="nc" id="L44">                    &quot;hibernate.connection.password&quot;,</span>
 <span class="nc" id="L45">                    System.getenv().getOrDefault(</span>
-                            &quot;CAMPUS_GIGS_DB_PASSWORD&quot;, &quot;&quot;
+<span class="nc" id="L46">                            &quot;CAMPUS_GIGS_DB_PASSWORD&quot;, &quot;&quot;</span>
                     )
             );
 

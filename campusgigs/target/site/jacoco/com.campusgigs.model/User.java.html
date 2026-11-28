@@ -29,14 +29,14 @@ public abstract class User implements Serializable {
     @Column(name = &quot;password_hash&quot;, length = 255, nullable = false)
     protected String passwordHash;
 
-<span class="pc" id="L32">    @Column(name = &quot;token_balance&quot;, precision = 12, scale = 2, nullable = false,</span>
+    @Column(name = &quot;token_balance&quot;, precision = 12, scale = 2, nullable = false,
             updatable = false)
-    protected BigDecimal tokenBalance = new BigDecimal(&quot;1000.00&quot;);
+<span class="pc" id="L34">    protected BigDecimal tokenBalance = new BigDecimal(&quot;1000.00&quot;);</span>
 
-<span class="pc" id="L36">    @Column(name = &quot;account_status&quot;, length = 20, nullable = false)</span>
-    protected String accountStatus = &quot;ACTIVE&quot;;
+    @Column(name = &quot;account_status&quot;, length = 20, nullable = false)
+<span class="pc" id="L37">    protected String accountStatus = &quot;ACTIVE&quot;;</span>
 
-<span class="pc" id="L39">    @Column(name = &quot;created_at&quot;, updatable = false, nullable = false)</span>
+    @Column(name = &quot;created_at&quot;, updatable = false, nullable = false)
 <span class="pc" id="L40">    protected LocalDateTime createdAt = LocalDateTime.now();</span>
 
 <span class="nc" id="L42">    protected User() {}</span>
