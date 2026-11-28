@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campus Gigs</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <main id="app">
+    <h1>Campus Gigs</h1>
+    <section id="auth-panel">
+      <form id="login-form">
+        <input name="email" type="email" required placeholder="Email">
+        <input name="password" type="password" required placeholder="Password">
+        <button type="submit">Login</button>
+        <p class="inline-error" data-error></p>
+      </form>
+    </section>
+  </main>
+  <script type="module" src="/js/controller/auth.js"></script>
+</body>
+</html>

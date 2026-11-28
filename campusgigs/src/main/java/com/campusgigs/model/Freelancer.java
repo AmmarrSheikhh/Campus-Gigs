@@ -2,6 +2,7 @@
 package com.campusgigs.model;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.util.*;
 
 @Entity
@@ -10,14 +11,14 @@ import java.util.*;
 @PrimaryKeyJoinColumn(name = "freelancer_id")
 public class Freelancer extends User {
 
-    @Column(columnDefinition = "TEXT")
+    @Column(columnDefinition = "NVARCHAR(MAX)")
     private String bio;
 
     @Column(name = "hourly_rate", precision = 8, scale = 2)
-    private double hourlyRate;
+    private BigDecimal hourlyRate = BigDecimal.ZERO.setScale(2);
 
     @Column(name = "avg_rating", precision = 3, scale = 2)
-    private double rating;
+    private BigDecimal rating = BigDecimal.ZERO.setScale(2);
 
     @ManyToMany(
             fetch = FetchType.EAGER,
@@ -44,20 +45,21 @@ public class Freelancer extends User {
         bio = v;
     }
 
-    public double getHourlyRate() {
-        return hourlyRate;
-    }
-
-    public void setHourlyRate(double v) {
+    public void setHourlyRate(BigDecimal v) {
         hourlyRate = v;
     }
+    public void setHourlyRate(double v) {
+        hourlyRate = BigDecimal.valueOf(v).setScale(2, java.math.RoundingMode.HALF_UP);
+    }
 
-    public double getRating() {
+    public BigDecimal getHourlyRate() { return hourlyRate; }
+
+    public BigDecimal getRating() {
         return rating;
     }
 
     public void setRating(double v) {
-        rating = v;
+        rating = BigDecimal.valueOf(v).setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     public Set<Skill> getSkills() {
@@ -72,8 +74,6 @@ public class Freelancer extends User {
         skills.add(s);
     }
 
-    @Override
-    protected UserRole inferRole() {
-        return UserRole.FREELANCER;
-    }
+    @Override public String roleCode() { return "FREELANCER"; }
+    @Override public String dashboardRoute() { return "/freelancer"; }
 }

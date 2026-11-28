@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>App.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">campus-gigs</a> &gt; <a href="index.source.html" class="el_package">com.campusgigs</a> &gt; <span class="el_source">App.java</span></div><h1>App.java</h1><pre class="source lang-java linenums">package com.campusgigs;
+
+import com.campusgigs.controller.*;
+import com.campusgigs.dao.hibernate.SkillDAO;
+import com.campusgigs.dao.hibernate.UserDAO;
+import com.campusgigs.service.AdminService;
+import com.campusgigs.service.AuthService;
+import com.campusgigs.service.ProfileService;
+import com.campusgigs.util.HibernateUtil;
+import com.campusgigs.util.PasswordHasher;
+import io.javalin.Javalin;
+
+<span class="nc" id="L13">public final class App {</span>
+    public static void main(String[] args) {
+<span class="nc" id="L15">        HibernateUtil.getSessionFactory();</span>
+<span class="nc" id="L16">        UserDAO users = new UserDAO();</span>
+<span class="nc" id="L17">        SkillDAO skills = new SkillDAO();</span>
+<span class="nc" id="L18">        PasswordHasher passwords = new PasswordHasher();</span>
+<span class="nc" id="L19">        AuthService auth = new AuthService(users, passwords);</span>
+<span class="nc" id="L20">        ProfileService profiles = new ProfileService(users, skills);</span>
+<span class="nc" id="L21">        AdminService admin = new AdminService(users);</span>
+
+<span class="nc" id="L23">        Javalin app = Javalin.create(config -&gt; {</span>
+<span class="nc" id="L24">            config.staticFiles.add(&quot;/public&quot;);</span>
+<span class="nc" id="L25">        }).start(7070);</span>
+
+<span class="nc" id="L27">        AuthGuard.register(app);</span>
+<span class="nc" id="L28">        new AuthController(app, auth);</span>
+<span class="nc" id="L29">        new ProfileController(app, profiles, skills);</span>
+<span class="nc" id="L30">        new AdminController(app, admin);</span>
+
+<span class="nc" id="L32">        Runtime.getRuntime().addShutdownHook(new Thread(HibernateUtil::shutdown));</span>
+<span class="nc" id="L33">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

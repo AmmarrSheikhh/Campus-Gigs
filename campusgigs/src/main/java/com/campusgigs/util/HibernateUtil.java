@@ -17,13 +17,9 @@ public final class HibernateUtil {
             Configuration config =
                     new Configuration().configure("hibernate.cfg.xml");
 
-            config.setProperty(
-                    "hibernate.connection.url",
-                    System.getenv().getOrDefault(
-                            "CAMPUS_GIGS_DB_URL",
-                            "jdbc:mysql://localhost:3306/campus_gigs?useSSL=false&serverTimezone=UTC"
-                    )
-            );
+            config.setProperty("hibernate.connection.url",
+                    System.getenv().getOrDefault("CAMPUS_GIGS_DB_URL",
+                            "jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true"));
 
             config.setProperty(
                     "hibernate.connection.username",
