@@ -15,7 +15,7 @@ public final class JDBCConnectionManager {
         );
 
         String user = System.getenv().getOrDefault(
-                "CAMPUS_GIGS_DB_USER", "root"
+                "CAMPUS_GIGS_DB_USER", "campusgigs"
         );
 
         String password = System.getenv().getOrDefault(
@@ -29,7 +29,7 @@ public final class JDBCConnectionManager {
         try {
             return getConnection();
         } catch (SQLException ex) {
-            throw new IllegalStateException("Unable to open JDBC connection", ex);
+            throw new RuntimeException("Unable to open JDBC connection", ex);
         }
     }
 }

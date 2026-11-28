@@ -11,6 +11,7 @@ public final class AuthController {
         app.post("/api/register", ctx -> {
             try {
                 RegisterRequest req = ctx.bodyAsClass(RegisterRequest.class);
+                if (req == null) throw new IllegalArgumentException("Request body is required");
                 Map<String, String> profile = Map.of(
                         "department", req.department() == null ? "" : req.department(),
                         "campusBlock", req.campusBlock() == null ? "" : req.campusBlock());
@@ -18,13 +19,14 @@ public final class AuthController {
                         req.password(), profile);
                 ctx.status(201).json(Map.of("userId", user.getUserId(),
                         "role", user.roleCode(), "dashboard", user.dashboardRoute()));
-            } catch (Exception ex) {
+            } catch (RuntimeException ex) {
                 ErrorMapper.handle(ctx, ex);
             }
         });
         app.post("/api/login", ctx -> {
             try {
                 LoginRequest req = ctx.bodyAsClass(LoginRequest.class);
+                if (req == null) throw new IllegalArgumentException("Request body is required");
                 User user = auth.login(req.email(), req.password());
                 if (user == null) {
                     ctx.status(403).json(Map.of("error", "Invalid credentials or suspended account"));
@@ -34,7 +36,7 @@ public final class AuthController {
                 ctx.sessionAttribute("role", user.roleCode());
                 ctx.json(Map.of("userId", user.getUserId(), "role", user.roleCode(),
                         "dashboard", user.dashboardRoute()));
-            } catch (Exception ex) {
+            } catch (RuntimeException ex) {
                 ErrorMapper.handle(ctx, ex);
             }
         });

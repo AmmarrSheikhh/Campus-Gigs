@@ -5,6 +5,7 @@ import com.campusgigs.model.User;
 import com.campusgigs.model.UserFactory;
 import com.campusgigs.util.PasswordEncoder;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Objects;
 
 public class AuthService {
@@ -25,7 +26,8 @@ public class AuthService {
         if (users.findByEmail(email.trim()) != null) {
             throw new IllegalArgumentException("An account with this email already exists");
         }
-        User user = userFactory.create(role, name.trim(), email.trim().toLowerCase(), password, profile);
+        User user = userFactory.create(role, name.trim(), email.trim().toLowerCase(Locale.ROOT),
+                password, profile);
         users.save(user);
         return user;
     }

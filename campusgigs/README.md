@@ -153,6 +153,8 @@ The JaCoCo rule applies to the `service` and `dao.jdbc` packages. The HTML repor
 target/site/jacoco/index.html
 ```
 
+To enable the repository pre-commit check in this clone, run `git config core.hooksPath campusgigs/.githooks` from the repository root.
+
 ## Run the application
 
 ```bat
@@ -186,14 +188,21 @@ The demo seeder creates accounts only when matching accounts do not already exis
 
 ### Profiles and skills
 
+- `GET /api/freelancer/profile`
 - `GET /api/freelancer/skills`
 - `PUT /api/freelancer/profile`
+- `PUT /api/freelancer/skills`
 - `DELETE /api/freelancer/skills/{id}`
+
+`PUT /api/freelancer/skills` accepts `{"skills":["Java","SQL"]}`; the PUT profile body accepts `bio`, `hourlyRate`, and `skills`.
 
 ### User administration
 
 - `GET /api/admin/users`
+- `GET /api/admin/users/{id}/activity`
 - `PATCH /api/admin/users/{id}/status`
+
+The admin user list uses a response DTO and does not expose password hashes. Activity history returns `gigs` and `transactions` arrays for the selected user.
 
 ### Ledger
 

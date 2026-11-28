@@ -8,7 +8,9 @@ import com.campusgigs.service.AuthService;
 import com.campusgigs.service.ProfileService;
 import com.campusgigs.dao.hibernate.DisputeDAO;
 import com.campusgigs.dao.jdbc.EscrowTransactionDAO;
+import com.campusgigs.dao.jdbc.GigActivityDAO;
 import com.campusgigs.dao.jdbc.LedgerDAO;
+import com.campusgigs.service.AdminActivityService;
 import com.campusgigs.service.DisputeService;
 import com.campusgigs.service.EscrowPaymentService;
 import com.campusgigs.service.LedgerService;
@@ -36,10 +38,12 @@ public final class App {
         AuthService auth = new AuthService(users, passwords);
         ProfileService profiles = new ProfileService(users, skills);
         AdminService admin = new AdminService(users);
+        LedgerDAO ledger = new LedgerDAO();
+        AdminActivityService activity = new AdminActivityService(users,
+                new GigActivityDAO(JDBCConnectionManager::getUncheckedConnection), ledger);
         ResolutionStrategyRegistry strategies = new ResolutionStrategyRegistry();
         EscrowTransactionDAO escrow = new EscrowTransactionDAO(
                 JDBCConnectionManager::getUncheckedConnection, strategies);
-        LedgerDAO ledger = new LedgerDAO();
         DisputeDAO disputes = new DisputeDAO();
         EscrowPaymentService escrowService = new EscrowPaymentService(escrow);
         DisputeService disputeService = new DisputeService(escrow, strategies);
@@ -51,10 +55,10 @@ public final class App {
             config.staticFiles.add("/public");
         }).start(7070);
 
-        AuthGuard.register(app);
+        AuthGuard.register(app, users);
         new AuthController(app, auth);
-        new ProfileController(app, profiles, skills);
-        new AdminController(app, admin);
+        new ProfileController(app, profiles);
+        new AdminController(app, admin, activity);
         new EscrowController(app, ledgerService);
         new DisputeController(app, disputeService, snapshotService, disputes);
 

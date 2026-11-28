@@ -13,7 +13,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - run: ./mvnw test
+      - run: ./mvnw verify
       - name: Publish JUnit summary
         if: always()
         run: |

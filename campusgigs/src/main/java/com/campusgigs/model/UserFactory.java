@@ -2,8 +2,8 @@ package com.campusgigs.model;
 
 import com.campusgigs.util.PasswordEncoder;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
-import java.util.function.Supplier;
 
 public final class UserFactory {
     @FunctionalInterface
@@ -27,7 +27,7 @@ public final class UserFactory {
     public User create(String roleCode, String name, String email, String password,
                        Map<String, String> profile) {
         if (roleCode == null) throw new IllegalArgumentException("Role is required");
-        UserCreator creator = creators.get(roleCode.toUpperCase());
+        UserCreator creator = creators.get(roleCode.toUpperCase(Locale.ROOT));
         if (creator == null) {
             throw new IllegalArgumentException("Self-registration is limited to CLIENT or FREELANCER");
         }

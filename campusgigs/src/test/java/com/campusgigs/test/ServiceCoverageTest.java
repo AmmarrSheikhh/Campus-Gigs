@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ServiceCoverageTest {
     @Test
-    void profileServiceValidatesAndUpdatesFreelancer() {
+    void profileServiceValidatesAndUpdatesFreelancer() throws ReflectiveOperationException {
         FakeUsers users = new FakeUsers();
         Freelancer freelancer = new Freelancer("Freelancer", "free@campusgigs.local", "hash");
         users.byId.put(2, freelancer);
@@ -28,19 +28,33 @@ class ServiceCoverageTest {
                 List.of("Java", "", " ", "SQL"));
         assertEquals("Student developer", freelancer.getBio());
         assertEquals(new BigDecimal("25.50"), freelancer.getHourlyRate());
+        assertEquals(2, profiles.getSkills(2).size());
 
         assertThrows(IllegalArgumentException.class,
                 () -> profiles.updateProfile(2, "bio", new BigDecimal("-1"), List.of()));
         assertThrows(IllegalArgumentException.class,
                 () -> profiles.updateProfile(2, "bio", null, List.of()));
         assertThrows(IllegalArgumentException.class,
+                () -> profiles.updateProfile(2, "bio", new BigDecimal("1000000"), List.of()));
+        assertThrows(IllegalArgumentException.class,
                 () -> profiles.removeSkill(99, 1));
 
-        freelancer.getSkills().add(new Skill("Java"));
-        profiles.removeSkill(2, 0);
+        Skill java = new Skill("Java");
+        java.lang.reflect.Field skillId = Skill.class.getDeclaredField("skillId");
+        skillId.setAccessible(true);
+        skillId.setInt(java, 10);
+        freelancer.getSkills().clear();
+        freelancer.getSkills().add(java);
+        profiles.removeSkill(2, 10);
         assertTrue(freelancer.getSkills().isEmpty());
         profiles.updateProfile(2, "No skills", new BigDecimal("20"), null);
         assertTrue(freelancer.getSkills().isEmpty());
+        profiles.replaceSkills(2, List.of("TypeScript", "TypeScript"));
+        assertEquals(1, profiles.getSkills(2).size());
+        assertThrows(IllegalArgumentException.class,
+                () -> profiles.replaceSkills(2, List.of("x".repeat(61))));
+        assertThrows(IllegalArgumentException.class,
+                () -> profiles.removeSkill(2, 10));
     }
 
     @Test

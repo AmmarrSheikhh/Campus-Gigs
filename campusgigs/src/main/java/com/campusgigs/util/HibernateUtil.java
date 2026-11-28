@@ -36,7 +36,7 @@ public final class HibernateUtil {
             config.setProperty(
                     "hibernate.connection.username",
                     System.getenv().getOrDefault(
-                            "CAMPUS_GIGS_DB_USER", "root"
+                            "CAMPUS_GIGS_DB_USER", "campusgigs"
                     )
             );
 
