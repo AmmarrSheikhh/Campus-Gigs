@@ -1,6 +1,8 @@
 package com.campusgigs;
 
 import com.campusgigs.controller.*;
+import com.campusgigs.dao.hibernate.ApplicationDAO;
+import com.campusgigs.dao.hibernate.GigDAO;
 import com.campusgigs.dao.hibernate.SkillDAO;
 import com.campusgigs.dao.hibernate.UserDAO;
 import com.campusgigs.service.AdminService;
@@ -14,6 +16,7 @@ import com.campusgigs.service.AdminActivityService;
 import com.campusgigs.service.DisputeService;
 import com.campusgigs.service.EscrowPaymentService;
 import com.campusgigs.service.LedgerService;
+import com.campusgigs.service.GigService;
 import com.campusgigs.service.SnapshotService;
 import com.campusgigs.service.dispute.ResolutionStrategyRegistry;
 import com.campusgigs.util.HibernateUtil;
@@ -50,6 +53,8 @@ public final class App {
         LedgerService ledgerService = new LedgerService(ledger);
         SnapshotService snapshotService = new SnapshotService(
                 disputes, ledger, new SnapshotSerializer());
+        GigService gigService = new GigService(users, new GigDAO(),
+                new ApplicationDAO(), escrowService);
 
         Javalin app = Javalin.create(config -> {
             config.staticFiles.add("/public");
@@ -61,6 +66,7 @@ public final class App {
         new AdminController(app, admin, activity);
         new EscrowController(app, ledgerService);
         new DisputeController(app, disputeService, snapshotService, disputes);
+        new GigController(app, gigService);
 
         Runtime.getRuntime().addShutdownHook(new Thread(HibernateUtil::shutdown));
     }

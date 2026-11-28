@@ -78,6 +78,21 @@ CREATE TABLE GIG_SKILLS (
     CONSTRAINT fk_gig_skill_skill FOREIGN KEY (skill_id) REFERENCES SKILLS(skill_id)
 );
 
+CREATE TABLE GIG_APPLICATIONS (
+    application_id INT IDENTITY PRIMARY KEY,
+    gig_id INT NOT NULL,
+    freelancer_id INT NOT NULL,
+    cover_note NVARCHAR(MAX) NOT NULL,
+    bid_tokens DECIMAL(12,2) NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT uq_gig_application_pair UNIQUE (gig_id, freelancer_id),
+    CONSTRAINT ck_gig_application_status CHECK (status IN ('PENDING','ACCEPTED','REJECTED')),
+    CONSTRAINT fk_gig_application_gig FOREIGN KEY (gig_id) REFERENCES GIGS(gig_id),
+    CONSTRAINT fk_gig_application_freelancer FOREIGN KEY (freelancer_id)
+        REFERENCES FREELANCER_PROFILES(freelancer_id)
+);
+
 CREATE TABLE ESCROW_TRANSACTIONS (
     transaction_id INT IDENTITY PRIMARY KEY,
     gig_id INT NOT NULL UNIQUE,

@@ -12,7 +12,8 @@ Campus Gigs is a student freelance marketplace with a Java 17/Javalin REST backe
 - Freelancer profile and skill management
 - Administrator user listing and status management
 - Javalin REST controllers and session-based authentication
-- MSSQL schema for users, profiles, skills, gigs, escrow, ledger, and disputes
+- MSSQL schema for users, profiles, skills, gigs, applications, escrow, ledger, and disputes
+- Gig and application persistence, filtering, pagination, hiring, submission, and approval workflows
 - BigDecimal token and escrow values
 - Atomic JDBC escrow lock, refund, release, and dispute freeze operations
 - Append-only ledger read APIs
@@ -21,11 +22,9 @@ Campus Gigs is a student freelance marketplace with a Java 17/Javalin REST backe
 - H2 MSSQL-mode test database support
 - Maven wrapper, executable JAR, JaCoCo coverage reporting, CI workflow, and GitHub release workflow
 
-### Team work still in progress
+### Remaining work
 
-- Gig creation, editing, filtering, applications, hiring, submission, and approval
 - Complete gig JavaScript and three.js frontend
-- Seed data for at least 5,000 gigs and performance verification
 - Full real-SQL-Server end-to-end demonstration
 - GitHub branch protection and final pull-request workflow
 - GitHub Release attachment and presentation diagrams
@@ -196,6 +195,22 @@ The demo seeder creates accounts only when matching accounts do not already exis
 
 `PUT /api/freelancer/skills` accepts `{"skills":["Java","SQL"]}`; the PUT profile body accepts `bio`, `hourlyRate`, and `skills`.
 
+### Gigs and applications
+
+- `GET /api/gigs` — open gigs; optional `skillId`, `minBudget`, `maxBudget`, and ISO local `deadlineBefore` filters, plus `page` and `pageSize` (maximum 100)
+- `GET /api/gigs/{gigId}` — gig details
+- `GET /api/me/gigs` — gigs created, applied to, or assigned to the signed-in user
+- `POST /api/client/gigs` — create a gig and escrow its budget; accepts `title`, `description`, `budget`, `deadline`, and `skillIds`
+- `PUT /api/client/gigs/{gigId}` — edit an open gig's title, description, deadline, and skills
+- `DELETE /api/client/gigs/{gigId}` — cancel an open gig and refund its escrow
+- `POST /api/freelancer/gigs/{gigId}/applications` — apply with `coverNote` and optional informational `proposedBid`
+- `GET /api/client/gigs/{gigId}/applications` — review applications
+- `POST /api/client/gigs/{gigId}/applications/{applicationId}/hire` — hire one applicant and reject the others
+- `POST /api/freelancer/gigs/{gigId}/submit` — submit work with `notes`
+- `POST /api/client/gigs/{gigId}/approve` — approve submitted work and release escrow
+
+The authenticated session determines the acting user; request bodies cannot choose a client or freelancer identity. Application uniqueness and gig/application state changes are transactionally enforced. Budget changes are intentionally not supported after creation because they require a coordinated escrow adjustment.
+
 ### User administration
 
 - `GET /api/admin/users`
@@ -224,7 +239,8 @@ The admin user list uses a response DTO and does not expose password hashes. Act
 
 - Java uses `BigDecimal`; database monetary columns use `DECIMAL(12,2)`.
 - Hibernate manages non-financial entities and reads.
-- Escrow, balance, gig-state, and ledger mutations use a single atomic JDBC transaction.
+- Escrow and balance mutations, finance-coupled state changes, and ledger writes use atomic JDBC transactions.
+- Hiring and work-submission state changes use Hibernate transactions with row locks.
 - SQL is executed only through `PreparedStatement`.
 - Guarded updates verify affected row counts.
 - Rollback is used on every transaction failure.
@@ -240,6 +256,8 @@ The CI workflow includes:
 - A manual MSSQL integration job using the SQL Server 2022 container
 
 The normal test suite uses H2 in MSSQL Server compatibility mode.
+
+The SQL Server performance fixture is in `sql/seed-5000-gigs.sql`. Run it only against a disposable database: the seeded gigs are open browse fixtures and intentionally have no escrow records.
 
 ## Real SQL Server verification
 
