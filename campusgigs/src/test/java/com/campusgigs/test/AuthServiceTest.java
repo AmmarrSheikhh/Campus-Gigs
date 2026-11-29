@@ -1,7 +1,7 @@
 package com.campusgigs.test;
 
+import com.campusgigs.dao.PasswordResetTokenRepository;
 import com.campusgigs.dao.UserRepository;
-import com.campusgigs.model.Client;
 import com.campusgigs.model.User;
 import com.campusgigs.service.AuthService;
 import com.campusgigs.util.PasswordHasher;
@@ -9,13 +9,19 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class AuthServiceTest {
     private final PasswordHasher passwords = new PasswordHasher();
+
+    private static PasswordResetTokenRepository noOpTokens() {
+        return (PasswordResetTokenRepository) java.lang.reflect.Proxy.newProxyInstance(
+                PasswordResetTokenRepository.class.getClassLoader(),
+                new Class<?>[] { PasswordResetTokenRepository.class },
+                (proxy, method, args) -> null);
+    }
 
     @Test
     void hashesPasswordsWithRandomSaltAndVerifies() {
@@ -31,7 +37,7 @@ class AuthServiceTest {
     @Test
     void rejectsDuplicateEmailAndSuspendedLogin() {
         FakeUserRepository users = new FakeUserRepository();
-       AuthService auth = new AuthService(users, passwords);
+        AuthService auth = new AuthService(users, passwords, noOpTokens());
 
         User client = auth.register("CLIENT", "Test User", "test@example.com",
                 "secret123", Map.of("department", "CS", "campusBlock", "A"));
@@ -47,7 +53,7 @@ class AuthServiceTest {
 
     @Test
     void rejectsAdminSelfRegistration() {
-       AuthService auth = new AuthService(new FakeUserRepository(), passwords);
+        AuthService auth = new AuthService(new FakeUserRepository(), passwords, noOpTokens());
         assertThrows(IllegalArgumentException.class,
                 () -> auth.register("ADMINISTRATOR", "Admin", "admin@example.com",
                         "secret123", Map.of()));
@@ -55,7 +61,7 @@ class AuthServiceTest {
 
     @Test
     void rejectsInvalidNameEmailPasswordAndMissingCredentials() {
-        AuthService auth = new AuthService(new FakeUserRepository(), passwords);
+        AuthService auth = new AuthService(new FakeUserRepository(), passwords, noOpTokens());
         assertThrows(IllegalArgumentException.class,
                 () -> auth.register("CLIENT", " ", "client@example.com", "secret", Map.of()));
         assertThrows(IllegalArgumentException.class,
