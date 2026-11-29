@@ -156,6 +156,12 @@ To enable the repository pre-commit check in this clone, run `git config core.ho
 
 ## Run the application
 
+On Windows, double-click `run-campus-gigs.cmd` to build and start the latest app. It uses the database environment variables above, or prompts for the SQL Server password without displaying it. The same launcher is available in VS Code through **Terminal > Run Task > Run Campus Gigs**.
+
+If port `7070` is already in use, stop the existing app with **Ctrl+C** in its terminal and run the launcher again.
+
+To run manually:
+
 ```bat
 mvnw.cmd clean verify
 java -jar target/campus-gigs.jar
