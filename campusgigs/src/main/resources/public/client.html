@@ -1,6 +1,42 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Client — Campus Gigs</title><link rel="stylesheet" href="/css/dashboard.css"></head>
-<body data-role="client" style="--role-accent:#ff8a62;--role-bg:#ece9df;color:#17191a"><main class="dashboard">
-<style>.dash-header{background:rgba(236,233,223,.92);border-color:#d3d0c5}.dash-brand,.wallet-chip,.dash-actions button,.dash-nav button{color:#17191a}.role-label{color:#777}.dash-main{min-height:calc(100vh - 72px)}.dash-nav{border-color:#d3d0c5}.dash-nav button{color:#777}.dash-nav button.active{background:#dfdccf}.panel{background:#f7f5ef;border-color:#d3d0c5}.panel-head,.gig-row{border-color:#ddd8cb}.gig-row p{color:#777}.row-actions button,.small-button{color:#17191a;border-color:#bbb}.status{border-color:#bbb}.empty{color:#777}.stat-card{background:#f7f5ef;border-color:#d3d0c5}.modal{background:#f7f5ef;color:#17191a}.modal-form input,.modal-form textarea,.modal-form select{background:white;color:#17191a;border-color:#bbb}.modal-actions button{color:#17191a;border-color:#bbb}</style>
-<header class="dash-header"><div class="dash-brand"><i style="border-radius:50%;border-width:5px"></i>CAMPUS GIGS</div><span class="role-label">CLIENT</span><div class="wallet-chip" style="border-color:#ccc">ESCROW <b data-wallet>—</b></div><div class="dash-actions"><button type="button" id="logout">LOG OUT</button></div></header>
-<div class="dash-main"><nav class="dash-nav" aria-label="Client sections"><button class="active" data-view="gigs">01 · MY GIGS</button><button data-view="post">02 · POST A GIG</button><button data-view="review">03 · APPLICANTS</button><button data-view="submitted">04 · REVIEW WORK</button><button data-view="ledger">05 · ACTIVITY</button></nav>
-<section class="dash-content"><div class="dash-title"><div><p>CLIENT STUDIO / OVERVIEW</p><h1 id="view-title">My gigs.</h1></div><button class="primary" type="button" id="post-gig">Post new gig</button></div><div id="view-content"></div></section></div></main><script type="module" src="/js/controller/client.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f0e9">
+  <title>Client Studio — Campus Gigs</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <link rel="stylesheet" href="/css/client-dashboard.css">
+</head>
+<body data-role="client">
+  <main class="dashboard client-dashboard">
+    <header class="dash-header">
+      <a class="dash-brand" href="/" aria-label="Campus Gigs home"><i></i>CAMPUS GIGS</a>
+      <span class="role-label">CLIENT STUDIO</span>
+      <div class="wallet-chip">ESCROW <b data-wallet>—</b></div>
+      <div class="dash-actions"><button type="button" id="logout">LOG OUT</button></div>
+    </header>
+    <div class="dash-main">
+      <nav class="dash-nav" aria-label="Client sections">
+        <button class="active" data-view="gigs" aria-label="My gigs">01 · MY GIGS</button>
+        <button data-view="post" aria-label="Post a gig">02 · POST A GIG</button>
+        <button data-view="review" aria-label="Review applicants">03 · APPLICANTS</button>
+        <button data-view="submitted" aria-label="Review submitted work">04 · REVIEW WORK</button>
+        <button data-view="ledger" aria-label="Activity">05 · ACTIVITY</button>
+        <div class="client-nav-note"><span>CAMPUS WORK, WELL SPENT.</span><strong>01—05</strong></div>
+      </nav>
+      <section class="dash-content">
+        <div class="dash-title">
+          <div><p>CLIENT STUDIO / OVERVIEW</p><h1 id="view-title">My gigs.</h1></div>
+          <button class="primary" type="button" id="post-gig">Post new gig <span aria-hidden="true">↗</span></button>
+        </div>
+        <div id="view-content"></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="/js/controller/client.js"></script>
+</body>
+</html>

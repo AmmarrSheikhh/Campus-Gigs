@@ -6,6 +6,15 @@
   <meta name="theme-color" content="#090c10">
   <title>Campus Gigs — Student Work Marketplace</title>
   <link rel="stylesheet" href="/css/app.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "animejs": "https://cdn.jsdelivr.net/npm/animejs@4.5.0/dist/modules/index.js",
+        "animejs/adapters/three": "https://cdn.jsdelivr.net/npm/animejs@4.5.0/dist/modules/adapters/three/index.js",
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+      }
+    }
+  </script>
 </head>
 <body data-role="landing">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -20,6 +29,7 @@
         <i class="cube-face cube-left"></i><i class="cube-face cube-right"></i>
         <i class="cube-face cube-top"></i><i class="cube-face cube-bottom"></i>
       </div>
+      <canvas class="cube-three"></canvas>
       <canvas class="cube-fragments"></canvas>
       <span class="cube-shockwave"></span>
       <span class="cube-flash"></span>
@@ -247,7 +257,7 @@
     <footer>
       <div class="footer-mark">CG</div>
       <div><p>CAMPUS GIGS</p><span>Built for the campus community</span></div>
-      <a href="#top">BACK TO TOP ↑</a>
+      <a href="#intro">BACK TO TOP ↑</a>
     </footer>
   </main>
 
@@ -259,7 +269,10 @@
   <div class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" aria-hidden="true">
     <div class="auth-backdrop"></div>
     <section class="auth-card">
-      <button class="auth-close" type="button" aria-label="Close authentication">×</button>
+      <div class="auth-controls">
+        <button class="auth-maximize" type="button" aria-label="Maximize authentication dialog" aria-pressed="false" title="Maximize">⛶</button>
+        <button class="auth-close" type="button" aria-label="Close authentication">×</button>
+      </div>
       <div class="auth-heading">
         <p>CAMPUS GIGS / ACCESS</p>
         <h2 id="auth-title">Welcome back.</h2>

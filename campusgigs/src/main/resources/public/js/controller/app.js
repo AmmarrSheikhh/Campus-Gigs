@@ -12,15 +12,24 @@ const modal = document.querySelector(".auth-modal");
 const loginForm = document.querySelector("#login-form");
 const signupForm = document.querySelector("#signup-form");
 const heading = document.querySelector("#auth-title");
+const maximizeButton = document.querySelector(".auth-maximize");
 const demoChips = document.querySelector(".demo-chips");
 const cover = document.querySelector("#experience-cover");
 const main = document.querySelector("#main");
 const headerElement = document.querySelector(".site-header");
 const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+let lastAuthTrigger = null;
+let authFocusTimer = 0;
 
 let introTimer = 0;
 let fragmentFrame = 0;
 let fragmentCanvas = cover?.querySelector(".cube-fragments");
+let introCube = null;
+
+function disposeIntroCube() {
+  introCube?.dispose();
+  introCube = null;
+}
 
 function setLoaderProgress(value) {
   const percent = Math.max(0, Math.min(100, Math.round(value)));
@@ -33,6 +42,7 @@ function setLoaderProgress(value) {
 function setCoverReady() {
   if (!cover || cover.classList.contains("is-ready")) return;
   clearTimeout(introTimer);
+  disposeIntroCube();
   cover.classList.remove("is-breaking");
   cover.classList.add("is-ready");
   cover.querySelector(".start-screen")?.setAttribute("aria-hidden", "false");
@@ -100,38 +110,51 @@ function startIntro() {
     ? Promise.resolve()
     : new Promise(resolve => window.addEventListener("load", resolve, { once: true }));
   const fontsReady = document.fonts ? document.fonts.ready : Promise.resolve();
-  Promise.all([pageReady, fontsReady]).then(() => {
+  const cubeReady = import("./three-intro.js").then(({ createIntroCube }) => {
+    if (cover.classList.contains("is-ready") || cover.classList.contains("is-entering")) return;
+    introCube = createIntroCube(cover.querySelector(".cube-stage"), cover.querySelector(".cube-three"));
+  }).catch(error => {
+    console.error("Three.js intro unavailable; using the CSS and canvas fallback.", error);
+  });
+  Promise.all([pageReady, fontsReady, cubeReady]).then(() => {
     if (cover.classList.contains("is-ready")) return;
     setLoaderProgress(100);
     introTimer = window.setTimeout(() => {
       if (cover.classList.contains("is-ready")) return;
       cover.classList.add("is-breaking");
-      burstIntroFragments();
-      introTimer = window.setTimeout(setCoverReady, motion.slow);
+      if (introCube) {
+        introCube.explode().then(setCoverReady);
+      } else {
+        burstIntroFragments();
+        introTimer = window.setTimeout(setCoverReady, motion.slow);
+      }
     }, 5200);
   });
 }
 
-function enterExperience() {
-  if (!cover || cover.classList.contains("is-entering")) return;
+function dismissCover() {
+  if (!cover) return;
   clearTimeout(introTimer);
   cancelAnimationFrame(fragmentFrame);
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!audioContext && AudioContextClass) audioContext = new AudioContextClass();
-  document.activeElement?.blur();
+  disposeIntroCube();
   if (main) main.inert = false;
   if (headerElement) headerElement.inert = false;
   cover.classList.add("is-entering");
   cover.setAttribute("aria-hidden", "true");
   cover.inert = true;
   document.body.classList.remove("experience-open");
+}
+
+function enterExperience() {
+  if (!cover || cover.classList.contains("is-entering")) return;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!audioContext && AudioContextClass) audioContext = new AudioContextClass();
+  document.activeElement?.blur();
+  dismissCover();
   document.querySelector(".role-card button")?.focus({ preventScroll: true });
 }
 
 if (cover) {
-  document.body.classList.add("experience-open");
-  if (main) main.inert = true;
-  if (headerElement) headerElement.inert = true;
   cover.querySelector(".start-button")?.addEventListener("click", enterExperience);
   cover.querySelector(".skip-intro")?.addEventListener("click", setCoverReady);
   cover.querySelector(".start-brand")?.addEventListener("click", event => {
@@ -146,22 +169,42 @@ if (cover) {
   }));
   const skipIntro = new URLSearchParams(location.search).has("skipintro");
   const introSeen = sessionStorage.getItem("campus-gigs-intro-seen") === "true";
-  if (skipIntro || introSeen || reducedMotionQuery.matches) setCoverReady();
-  else startIntro();
+  if (introSeen) {
+    dismissCover();
+  } else {
+    document.body.classList.add("experience-open");
+    if (main) main.inert = true;
+    if (headerElement) headerElement.inert = true;
+    if (skipIntro || reducedMotionQuery.matches) setCoverReady();
+    else startIntro();
+  }
 }
 
 function openAuth(tab = "login", role = "") {
+  lastAuthTrigger = document.activeElement;
+  clearTimeout(authFocusTimer);
+  setAuthMaximized(false);
   modal.classList.add("open");
   modal.setAttribute("aria-hidden","false");
   switchTab(tab);
   loginForm.elements.role.value = role;
   document.body.style.overflow = "hidden";
-  setTimeout(() => modal.querySelector("input:not([type=hidden])")?.focus(), 300);
+  authFocusTimer = window.setTimeout(() => modal.querySelector("input:not([type=hidden])")?.focus(), 300);
 }
 function closeAuth() {
+  clearTimeout(authFocusTimer);
+  lastAuthTrigger?.focus({ preventScroll: true });
+  lastAuthTrigger = null;
   modal.classList.remove("open");
   modal.setAttribute("aria-hidden","true");
   document.body.style.overflow = "";
+  setAuthMaximized(false);
+}
+function setAuthMaximized(maximized) {
+  modal.classList.toggle("maximized", maximized);
+  maximizeButton?.setAttribute("aria-pressed", String(maximized));
+  maximizeButton?.setAttribute("aria-label", maximized ? "Restore authentication dialog" : "Maximize authentication dialog");
+  if (maximizeButton) maximizeButton.title = maximized ? "Restore size" : "Maximize";
 }
 function switchTab(tab) {
   document.querySelectorAll(".auth-tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
@@ -175,6 +218,7 @@ document.querySelectorAll("[data-auth]").forEach(b => b.addEventListener("click"
 document.querySelectorAll("[data-login-role]").forEach(b => b.addEventListener("click", () => openAuth("login", b.dataset.loginRole)));
 document.querySelector(".auth-close")?.addEventListener("click", closeAuth);
 document.querySelector(".auth-backdrop")?.addEventListener("click", closeAuth);
+maximizeButton?.addEventListener("click", () => setAuthMaximized(!modal.classList.contains("maximized")));
 document.querySelectorAll(".auth-tabs button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
 
 const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
@@ -327,8 +371,23 @@ const progress = document.querySelector(".scroll-progress span");
 const roleSection = document.querySelector(".role-story");
 const storyViewport = document.querySelector(".story-viewport");
 const storyTrack = document.querySelector(".story-strip");
+const desktopNav = document.querySelector(".desktop-nav");
+const navLinks = [...(desktopNav?.querySelectorAll("a") || [])];
 let horizontalTravel = 0;
 let scrollFrame = 0;
+
+function moveNavIndicator(link) {
+  if (!desktopNav || !link) return;
+  const navBounds = desktopNav.getBoundingClientRect();
+  const linkBounds = link.getBoundingClientRect();
+  desktopNav.style.setProperty("--nav-indicator-x", `${linkBounds.left - navBounds.left}px`);
+  desktopNav.style.setProperty("--nav-indicator-width", `${linkBounds.width}px`);
+}
+
+desktopNav?.addEventListener("click", event => {
+  const link = event.target.closest("a");
+  if (link) moveNavIndicator(link);
+});
 
 document.querySelectorAll(
   ".hero-copy,.role-card,.section-label,.story-strip article,.timeline-heading,.timeline article," +
@@ -381,13 +440,14 @@ function onScroll() {
     if (progress) progress.style.width = `${max > 0 ? scrollY / max * 100 : 0}%`;
     headerElement?.classList.toggle("scrolled", scrollY > 30);
 
-    const current = [...document.querySelectorAll(".desktop-nav a")].find(link => {
+    const current = navLinks.find(link => {
       const target = document.querySelector(link.getAttribute("href"));
       if (!target) return false;
       const rect = target.getBoundingClientRect();
       return rect.top <= 160 && rect.bottom >= 160;
-    });
-    document.querySelectorAll(".desktop-nav a").forEach(link => link.classList.toggle("active", link === current));
+    }) || navLinks[0];
+    navLinks.forEach(link => link.classList.toggle("active", link === current));
+    moveNavIndicator(current);
 
     const activeSection = [...document.querySelectorAll("[data-section]")].find(section => {
       const rect = section.getBoundingClientRect();

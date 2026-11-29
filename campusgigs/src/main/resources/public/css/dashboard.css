@@ -19,3 +19,18 @@ button,input,textarea,select{font:inherit}.dashboard{min-height:100vh}
 .admin-table{width:100%;border-collapse:collapse}.admin-table th,.admin-table td{border-bottom:1px solid rgba(255,255,255,.08);text-align:left;padding:14px;font-size:.72rem}.admin-table th{font:.58rem "DM Mono",monospace;color:#87909a}.admin-table td:last-child{text-align:right}
 .split-preview{padding:14px;border:1px solid rgba(255,255,255,.1);font:.65rem "DM Mono",monospace}.split-preview input{width:100%;margin:14px 0}
 @media(max-width:900px){.dash-main{grid-template-columns:1fr}.dash-nav{position:fixed;bottom:0;left:0;right:0;height:62px;z-index:30;border:0;border-top:1px solid rgba(255,255,255,.1);background:#090d12;display:flex;padding:6px}.dash-nav button{text-align:center;padding:0;border-left:0;border-bottom:2px solid transparent}.dash-nav button.active{border-bottom-color:var(--role-accent)}.dash-content{padding:28px 16px 90px}.stat-grid{grid-template-columns:1fr 1fr}.gig-row{grid-template-columns:1fr 90px}.gig-row>p{display:none}.profile-grid{grid-template-columns:1fr}}
+
+.dashboard { font-size:16px; }
+.role-label,.wallet-chip,.dash-actions button,.dash-nav button,.dash-title p,.primary,
+.stat-card span,.panel-head,.gig-row p,.status,.row-actions button,.small-button,
+.modal-form label,.modal-actions button,.skill-tags span,.split-preview { font-size:.78rem; }
+.gig-row h3 { font-size:1rem; }
+.stat-card strong { font-size:32px; }
+.empty { font-size:1rem;line-height:1.6; }
+.toast { font-size:.9rem; }
+.admin-table th { font-size:.74rem; }
+.dash-nav button:focus-visible,.dash-actions button:focus-visible,.primary:focus-visible,
+.row-actions button:focus-visible,.small-button:focus-visible {
+  outline:2px solid var(--role-accent);
+  outline-offset:3px;
+}
