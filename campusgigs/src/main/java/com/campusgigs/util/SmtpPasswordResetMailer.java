@@ -44,6 +44,17 @@ public final class SmtpPasswordResetMailer implements PasswordResetMailer {
         return new SmtpPasswordResetMailer(System.getenv());
     }
 
+    /**
+     * Uses SMTP when configured. When it is not, and the app runs on localhost, falls back to
+     * printing reset links to the console so the feature works during local development.
+     */
+    public static PasswordResetMailer fromEnvironmentWithLocalFallback() {
+        SmtpPasswordResetMailer smtp = fromEnvironment();
+        if (smtp.isConfigured()) return smtp;
+        boolean local = smtp.publicUrl.matches("^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$");
+        return local ? new ConsolePasswordResetMailer(smtp.publicUrl) : smtp;
+    }
+
     @Override
     public boolean isConfigured() {
         return !host.isBlank() && port > 0 && !username.isBlank()

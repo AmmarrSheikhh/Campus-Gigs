@@ -1,3 +1,7 @@
 target/
 *.dumpstream
 .copilot-azure/
+*.log
+app-run.log
+.env
+.env.*

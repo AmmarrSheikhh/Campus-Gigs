@@ -148,7 +148,22 @@ public final class GigDAO implements GigRepository {
             hql.append(" and g.deadline <= :deadlineBefore");
             parameters.put("deadlineBefore", filter.deadlineBefore());
         }
-        if (!count) hql.append(" order by g.deadline asc, g.gigId asc");
+        if (filter.search() != null && !filter.search().isBlank()) {
+            hql.append(" and (lower(g.title) like :search escape '\\'"
+                    + " or lower(g.description) like :search escape '\\')");
+            String escaped = filter.search().trim().toLowerCase(java.util.Locale.ROOT)
+                    .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+            parameters.put("search", "%" + escaped + "%");
+        }
+        if (!count) {
+            String sort = filter.sort() == null ? "deadline" : filter.sort();
+            hql.append(switch (sort) {
+                case "newest" -> " order by g.createdAt desc, g.gigId desc";
+                case "budget_desc" -> " order by g.budgetTokens desc, g.gigId asc";
+                case "budget_asc" -> " order by g.budgetTokens asc, g.gigId asc";
+                default -> " order by g.deadline asc, g.gigId asc";
+            });
+        }
         return new QueryDefinition(hql.toString(), parameters);
     }
 

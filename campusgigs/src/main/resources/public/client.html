@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f3f0e9">
+  <meta name="theme-color" content="#1d1f2a">
   <title>Client Studio — Campus Gigs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/dashboard.css">
   <link rel="stylesheet" href="/css/client-dashboard.css">
+  <link rel="stylesheet" href="/css/dashboard-fx.css">
 </head>
 <body data-role="client">
   <main class="dashboard client-dashboard">
@@ -21,16 +22,19 @@
     </header>
     <div class="dash-main">
       <nav class="dash-nav" aria-label="Client sections">
-        <button class="active" data-view="gigs" aria-label="My gigs">MY GIGS</button>
+        <button class="active" data-view="home" aria-label="Find talent">HOME</button>
+        <button data-view="gigs" aria-label="My gigs">MY GIGS</button>
         <button data-view="post" aria-label="Post a gig">POST A GIG</button>
         <button data-view="review" aria-label="Review applicants">APPLICANTS</button>
         <button data-view="submitted" aria-label="Review submitted work">REVIEW WORK</button>
         <button data-view="ledger" aria-label="Activity">ACTIVITY</button>
+        <button data-view="payments" aria-label="Payments">PAYMENTS</button>
+        <button data-view="disputes" aria-label="Disputes">DISPUTES</button>
         <div class="client-nav-note"><span>CAMPUS WORK, WELL SPENT.</span></div>
       </nav>
       <section class="dash-content">
         <div class="dash-title">
-          <div><p>CLIENT STUDIO / OVERVIEW</p><h1 id="view-title">My gigs.</h1></div>
+          <div><p>CLIENT STUDIO / OVERVIEW</p><h1 id="view-title">Find talent.</h1></div>
           <button class="primary" type="button" id="post-gig">Post new gig <span aria-hidden="true">↗</span></button>
         </div>
         <div id="view-content"></div>

@@ -1,5 +1,5 @@
 import { api } from "../model/api.js";
-import { guard, toast, el, openModal, confirmAction } from "./dashboard.js";
+import { guard, toast, el, openModal, confirmAction, mountNotifications } from "./dashboard.js";
 
 const content=document.querySelector("#view-content");const title=document.querySelector("#view-title");let users=[],disputes=[],ledger=[];
 async function loadAll(){
@@ -45,4 +45,7 @@ function renderSnapshots(){
 document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x===b));({overview:[renderOverview,"Overview."],users:[renderUsers,"Users."],ledger:[renderLedger,"Ledger."],disputes:[renderDisputes,"Disputes."],snapshots:[renderSnapshots,"Snapshots."]})[b.dataset.view][0]()});
 document.querySelector("#refresh").onclick=loadAll;
 document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{method:"POST"});location.assign("/")};
+mountNotifications(async n=>{
+  if(String(n.type).startsWith("DISPUTE")){await loadAll();document.querySelector('[data-view="disputes"]')?.click()}
+});
 loadAll();

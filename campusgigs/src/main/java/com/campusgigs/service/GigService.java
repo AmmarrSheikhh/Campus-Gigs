@@ -2,6 +2,7 @@ package com.campusgigs.service;
 
 import com.campusgigs.dao.ApplicationRepository;
 import com.campusgigs.dao.GigRepository;
+import com.campusgigs.dao.HireRequestRepository;
 import com.campusgigs.dao.UserRepository;
 import com.campusgigs.model.*;
 
@@ -26,13 +27,23 @@ public final class GigService {
     private final GigRepository gigs;
     private final ApplicationRepository applications;
     private final EscrowPaymentService escrow;
+    private final NotificationService notifications;
+    private final HireRequestRepository hireRequests;
 
     public GigService(UserRepository users, GigRepository gigs,
                       ApplicationRepository applications, EscrowPaymentService escrow) {
+        this(users, gigs, applications, escrow, NotificationService.disabled(), null);
+    }
+
+    public GigService(UserRepository users, GigRepository gigs,
+                      ApplicationRepository applications, EscrowPaymentService escrow,
+                      NotificationService notifications, HireRequestRepository hireRequests) {
         this.users = users;
         this.gigs = gigs;
         this.applications = applications;
         this.escrow = escrow;
+        this.notifications = notifications == null ? NotificationService.disabled() : notifications;
+        this.hireRequests = hireRequests;
     }
 
     public int create(CreateGigCommand command) {
@@ -96,7 +107,7 @@ public final class GigService {
     }
 
     public void apply(int gigId, int freelancerId, String coverNote, BigDecimal proposedBid) {
-        requireFreelancer(freelancerId);
+        User freelancer = requireFreelancer(freelancerId);
         GigSummary gig = requireGig(gigId);
         if (gig.status() != GigStatus.OPEN) {
             throw new IllegalStateException("Applications are closed for this gig");
@@ -110,6 +121,8 @@ public final class GigService {
             throw new IllegalStateException("You have already applied to this gig");
         }
         applications.save(gigId, freelancerId, note, bid);
+        notifications.notify(gig.clientId(), "NEW_APPLICATION",
+                freelancer.getFullName() + " applied to “" + gig.title() + "”", gigId);
     }
 
     public List<ApplicationSummary> applicationsFor(int gigId, int clientId) {
@@ -131,10 +144,66 @@ public final class GigService {
             throw new IllegalStateException("Application is no longer available for this gig");
         }
         gigs.hire(gigId, clientId, applicationId);
+        notifications.notify(application.freelancerId(), "HIRED",
+                "You were hired for “" + gig.title() + "”. It's now in Active quest.", gigId);
+    }
+
+    /* ---------- Hire requests (client invites a freelancer from the talent list) ---------- */
+
+    public int requestHire(int gigId, int clientId, int freelancerId) {
+        User client = requireClient(clientId);
+        GigSummary gig = requireOwnedOpenGig(gigId, clientId);
+        requireFreelancer(freelancerId);
+        int requestId = requireHireRequests().create(gigId, clientId, freelancerId);
+        notifications.notify(freelancerId, "HIRE_REQUEST", client.getFullName()
+                + " wants to hire you for “" + gig.title() + "”", gigId);
+        return requestId;
+    }
+
+    public List<HireRequest> pendingHireRequests(int freelancerId) {
+        requireFreelancer(freelancerId);
+        return requireHireRequests().findPendingForFreelancer(freelancerId);
+    }
+
+    public void respondToHireRequest(int requestId, int freelancerId, boolean accept) {
+        User freelancer = requireFreelancer(freelancerId);
+        HireRequestRepository requests = requireHireRequests();
+        HireRequest request = requests.findById(requestId)
+                .filter(r -> r.freelancerId() == freelancerId)
+                .orElseThrow(() -> new NoSuchElementException("Hire request not found"));
+        if (!"PENDING".equals(request.status())) {
+            throw new IllegalStateException("This hire request was already answered");
+        }
+        if (!accept) {
+            requests.resolve(requestId, "DECLINED");
+            notifications.notify(request.clientId(), "HIRE_DECLINED", freelancer.getFullName()
+                    + " declined your request for “" + request.gigTitle() + "”", request.gigId());
+            return;
+        }
+        GigSummary gig = requireGig(request.gigId());
+        if (gig.status() != GigStatus.OPEN || gig.clientId() != request.clientId()) {
+            requests.resolve(requestId, "CLOSED");
+            throw new IllegalStateException("This gig is no longer available");
+        }
+        if (applications.findByGigAndFreelancer(gig.gigId(), freelancerId).isEmpty()) {
+            applications.save(gig.gigId(), freelancerId, "Accepted a hire request from the client", null);
+        }
+        ApplicationSummary application = applications.findByGigAndFreelancer(gig.gigId(), freelancerId)
+                .orElseThrow(() -> new IllegalStateException("Unable to record the hire"));
+        gigs.hire(gig.gigId(), request.clientId(), application.applicationId());
+        requests.resolve(requestId, "ACCEPTED");
+        requests.closeOthers(gig.gigId(), requestId);
+        notifications.notify(request.clientId(), "HIRE_ACCEPTED", freelancer.getFullName()
+                + " accepted your request for “" + gig.title() + "”. Work has started.", gig.gigId());
+    }
+
+    private HireRequestRepository requireHireRequests() {
+        if (hireRequests == null) throw new IllegalStateException("Hire requests are not available");
+        return hireRequests;
     }
 
     public void submit(int gigId, int freelancerId, String notes) {
-        requireFreelancer(freelancerId);
+        User freelancer = requireFreelancer(freelancerId);
         GigSummary gig = requireGig(gigId);
         if (!Integer.valueOf(freelancerId).equals(gig.assignedFreelancerId())) {
             throw new SecurityException("Only the assigned freelancer can submit work");
@@ -144,6 +213,8 @@ public final class GigService {
             throw new IllegalArgumentException("Submission notes are required");
         }
         gigs.submitWork(gigId, freelancerId, notes.trim());
+        notifications.notify(gig.clientId(), "WORK_SUBMITTED", freelancer.getFullName()
+                + " submitted work for “" + gig.title() + "”. Review it to release payment.", gigId);
     }
 
     public void approve(int gigId, int clientId) {
@@ -154,6 +225,10 @@ public final class GigService {
         }
         requireTransition(gig.status(), GigStatus.COMPLETED);
         escrow.approve(gigId, clientId);
+        if (gig.assignedFreelancerId() != null) {
+            notifications.notify(gig.assignedFreelancerId(), "WORK_APPROVED", "“" + gig.title()
+                    + "” was approved. " + gig.budget().toPlainString() + " tokens were released to you.", gigId);
+        }
     }
 
     private User requireClient(int userId) {
@@ -270,9 +345,18 @@ public final class GigService {
                 && actual.minBudget().compareTo(actual.maxBudget()) > 0) {
             throw new IllegalArgumentException("Minimum budget cannot exceed maximum budget");
         }
+        String search = actual.search() == null || actual.search().isBlank() ? null
+                : actual.search().trim();
+        if (search != null && search.length() > 100) {
+            throw new IllegalArgumentException("Search text cannot exceed 100 characters");
+        }
+        String sort = actual.sort() == null || actual.sort().isBlank() ? "deadline" : actual.sort();
+        if (!List.of("deadline", "newest", "budget_desc", "budget_asc").contains(sort)) {
+            throw new IllegalArgumentException("Unknown sort option");
+        }
         return new GigFilter(actual.skillId(),
                 actual.minBudget() == null ? null : normalizeMoney(actual.minBudget(), "Minimum budget"),
                 actual.maxBudget() == null ? null : normalizeMoney(actual.maxBudget(), "Maximum budget"),
-                actual.deadlineBefore());
+                actual.deadlineBefore(), search, sort);
     }
 }

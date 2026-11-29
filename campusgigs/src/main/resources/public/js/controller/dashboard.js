@@ -48,6 +48,7 @@ export async function guard(expectedRole) {
       location.assign(me.dashboard);
       return [];
     }
+    if (expectedRole === "admin") { document.body.dataset.loaded="true"; return []; }
     const gigs=await api("/api/me/gigs");
     const roleName=expectedRole.toLowerCase();
     document.body.dataset.loaded="true";
@@ -64,3 +65,296 @@ export function gigCard(gig) {
   return row;
 }
 function rowField(label,value){const n=el("p");n.append(el("span","",""+label+" · "),document.createTextNode(value));return n}
+
+/* ---------- Feed helpers (gig feed + talent feed) ---------- */
+export function debounce(fn,ms=300){let t;return(...args)=>{clearTimeout(t);t=setTimeout(()=>fn(...args),ms)}}
+export function initials(name){return String(name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(p=>p[0].toUpperCase()).join("")||"?"}
+export function money(value){const n=Number(value||0);return n.toLocaleString(undefined,{maximumFractionDigits:2})}
+export function relativeDeadline(value){
+  if(!value)return "No deadline";
+  const days=Math.ceil((new Date(value)-new Date())/86400000);
+  if(days<0)return "Closed";if(days===0)return "Due today";if(days===1)return "Due tomorrow";
+  return `Due in ${days} days`;
+}
+export function localIso(date){const p=n=>String(n).padStart(2,"0");return `${date.getFullYear()}-${p(date.getMonth()+1)}-${p(date.getDate())}T${p(date.getHours())}:${p(date.getMinutes())}:00`}
+export function chip(text,extra=""){return el("span",("chip "+extra).trim(),text)}
+
+/**
+ * Builds a filter toolbar. fields: [{name,type:"search"|"select"|"number",label,placeholder,options:[{value,label}]}]
+ * onChange(values) fires (debounced for text) whenever a filter changes. Returns {node, values(), reset()}.
+ */
+export function filterBar(fields,onChange){
+  const bar=el("form","feed-toolbar");bar.setAttribute("role","search");bar.onsubmit=e=>e.preventDefault();
+  const fire=()=>onChange(values());const slow=debounce(fire,300);
+  fields.forEach(f=>{
+    const wrap=el("label","feed-field"+(f.type==="search"?" feed-field--search":""));
+    wrap.append(el("span","",f.label));
+    let input;
+    if(f.type==="select"){input=el("select");(f.options||[]).forEach(o=>{const opt=el("option","",o.label);opt.value=o.value;input.append(opt)});input.onchange=fire}
+    else{input=el("input");input.type=f.type==="number"?"number":"search";if(f.type==="number"){input.min="0";input.step=f.step||"1"}input.placeholder=f.placeholder||"";input.oninput=slow}
+    input.name=f.name;wrap.append(input);bar.append(wrap);
+  });
+  const clear=el("button","feed-clear","Clear");clear.type="button";
+  clear.onclick=()=>{bar.reset();fire()};bar.append(clear);
+  function values(){return Object.fromEntries([...new FormData(bar)].filter(([,v])=>String(v).trim()!==""))}
+  return {node:bar,values,reset:()=>bar.reset()};
+}
+export function feedStatus(text){return el("p","feed-count",text)}
+
+/* ---------- Portfolio / reviews rendering (freelancer Projects tab + client profile panel) ---------- */
+export function stars(rating){
+  const r=Math.round(Number(rating||0));
+  return "★".repeat(r)+"☆".repeat(Math.max(0,5-r));
+}
+export function ratingLine(rating,count){
+  if(!count)return "No reviews yet";
+  return `${stars(rating)} ${Number(rating).toFixed(1)} · ${count} review${count===1?"":"s"}`;
+}
+function safeLink(url){return /^https?:\/\//i.test(url||"")?url:null}
+export function projectCard(p,actions){
+  const card=el("article","project-card");
+  const head=el("div","project-head");
+  head.append(el("h4","",p.title));
+  if(p.completedOn)head.append(el("span","project-date",new Date(p.completedOn+"T00:00:00").toLocaleDateString(undefined,{month:"short",year:"numeric"})));
+  card.append(head);
+  if(p.description)card.append(el("p","project-desc",p.description));
+  if(p.tech?.length){const t=el("div","chips");p.tech.forEach(x=>t.append(chip(x)));card.append(t)}
+  const foot=el("div","project-foot");
+  const link=safeLink(p.projectUrl);
+  if(link){const a=el("a","project-link","View project ↗");a.href=link;a.target="_blank";a.rel="noopener noreferrer";foot.append(a)}
+  if(actions)foot.append(actions);
+  if(foot.children.length)card.append(foot);
+  return card;
+}
+export function reviewItem(r){
+  const item=el("article","review-item");
+  const head=el("div","review-head");
+  head.append(el("span","review-stars",stars(r.rating)),el("span","review-meta",`Verified client · ${r.gigTitle||"Gig"} · ${String(r.createdAt||"").slice(0,10)}`));
+  item.append(head);
+  item.append(el("p","review-text",r.comment||"No written feedback."));
+  return item;
+}
+export function completedGigItem(g){
+  const row=el("div","done-gig");
+  row.append(el("span","done-check","✓"),el("span","done-title",g.title),el("span","done-meta",`${money(g.budget)} tokens`));
+  return row;
+}
+export function timeAgo(value){
+  if(!value)return "";
+  const s=Math.max(0,(Date.now()-new Date(value).getTime())/1000);
+  if(s<60)return "just now";if(s<3600)return `${Math.floor(s/60)}m ago`;
+  if(s<86400)return `${Math.floor(s/3600)}h ago`;if(s<604800)return `${Math.floor(s/86400)}d ago`;
+  return String(value).slice(0,10);
+}
+export function statusLabel(status){return String(status||"").replace(/_/g," ")}
+
+/* ---------- Generic large modal (board, contract) ---------- */
+function bigModal(className){
+  const backdrop=el("div","modal-backdrop open");
+  const modal=el("section",`modal ${className}`);modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");
+  const close=el("button","drawer-close","×");close.type="button";close.setAttribute("aria-label","Close");
+  modal.append(close);backdrop.append(modal);document.body.append(backdrop);
+  const onKey=e=>{if(e.key==="Escape")dismiss()};
+  function dismiss(){document.removeEventListener("keydown",onKey);backdrop.remove()}
+  document.addEventListener("keydown",onKey);
+  close.onclick=dismiss;backdrop.onclick=e=>{if(e.target===backdrop)dismiss()};
+  return {modal,close,dismiss};
+}
+
+/* ---------- Notifications bell ---------- */
+const NOTE_ICONS={NEW_APPLICATION:"✉",HIRE_REQUEST:"★",HIRED:"✓",HIRE_ACCEPTED:"✓",HIRE_DECLINED:"✕",WORK_SUBMITTED:"⇪",WORK_APPROVED:"₮",NEW_REVIEW:"★",BOARD_CARD:"▤",DISPUTE_OPENED:"!",DISPUTE_ESCALATED:"!",DISPUTE_RESOLVED:"⚖"};
+export function mountNotifications(onOpen){
+  const header=document.querySelector(".dash-header");if(!header)return;
+  const wrap=el("div","notify");
+  const bell=el("button","notify-bell");bell.type="button";bell.setAttribute("aria-label","Notifications");bell.setAttribute("aria-expanded","false");
+  bell.append(el("span","notify-icon","🔔"));const badge=el("span","notify-badge","");badge.hidden=true;bell.append(badge);
+  const panel=el("div","notify-panel");panel.hidden=true;
+  wrap.append(bell,panel);
+  header.insertBefore(wrap,header.querySelector(".wallet-chip"));
+  let items=[];
+  async function refresh(){
+    try{const inbox=await api("/api/notifications");items=inbox.items||[];badge.hidden=!inbox.unread;badge.textContent=inbox.unread>9?"9+":String(inbox.unread);if(!panel.hidden)paint()}catch(e){/* signed out or table missing */}
+  }
+  function paint(){
+    panel.replaceChildren();
+    const head=el("div","notify-head");head.append(el("strong","","Notifications"));panel.append(head);
+    if(!items.length){panel.append(el("p","notify-empty","You're all caught up."));return}
+    items.forEach(n=>{
+      const item=el("button","notify-item"+(n.read?"":" unread"));item.type="button";
+      item.append(el("span","notify-type",NOTE_ICONS[n.type]||"•"));
+      const text=el("span","notify-text");text.append(el("span","",n.message),el("small","",timeAgo(n.createdAt)));
+      item.append(text);
+      item.onclick=()=>{toggle(false);onOpen?.(n)};
+      panel.append(item);
+    });
+  }
+  async function toggle(open){
+    panel.hidden=!open;bell.setAttribute("aria-expanded",String(open));
+    if(open){paint();if(!badge.hidden){badge.hidden=true;try{await api("/api/notifications/read",{method:"POST"})}catch(e){}}}
+  }
+  bell.onclick=e=>{e.stopPropagation();toggle(panel.hidden)};
+  document.addEventListener("click",e=>{if(!wrap.contains(e.target))toggle(false)});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!panel.hidden)toggle(false)});
+  refresh();setInterval(refresh,30000);
+  return {refresh};
+}
+
+/* ---------- To do / Doing / Done board ---------- */
+const COLUMNS=[["TODO","To do"],["DOING","Doing"],["DONE","Done"]];
+export async function openBoard(gigId){
+  const {modal,close}=bigModal("board-modal");
+  modal.append(el("p","feed-count","Loading board…"));
+  async function render(){
+    let board;
+    try{board=await api(`/api/gigs/${gigId}/board`)}catch(e){modal.replaceChildren(close,el("p","feed-count",e.message));return}
+    const head=el("div","board-head");
+    const titles=el("div");titles.append(el("p","board-kicker","PROJECT BOARD"),el("h2","",board.gigTitle));
+    head.append(titles,el("span","status "+board.gigStatus,statusLabel(board.gigStatus)));
+    const nodes=[close,head];
+    if(board.editable){
+      const add=el("form","board-add");
+      const input=el("input");input.placeholder="Add a task for this project…";input.maxLength=200;input.setAttribute("aria-label","New task");
+      const btn=el("button","feed-action","Add task");btn.type="submit";
+      add.append(input,btn);
+      add.onsubmit=async e=>{e.preventDefault();const t=input.value.trim();if(!t)return;btn.disabled=true;try{await api(`/api/gigs/${gigId}/board/cards`,{method:"POST",body:JSON.stringify({title:t})});await render()}catch(err){toast(err.message);btn.disabled=false}};
+      nodes.push(add,el("p","board-hint","Drag cards between columns or use the arrows. Only the person who added a card can remove it."));
+    }else nodes.push(el("p","board-hint","This board is read-only because the project is "+statusLabel(board.gigStatus).toLowerCase()+"."));
+    const cols=el("div","board-columns");
+    COLUMNS.forEach(([key,label],ci)=>{
+      const col=el("section","board-col");col.dataset.status=key;
+      const cards=board.cards.filter(c=>c.status===key);
+      const h=el("div","board-col-head");h.append(el("h3","",label),el("span","board-count",String(cards.length)));
+      const list=el("div","board-list");
+      cards.forEach(c=>{
+        const card=el("article","board-card");card.draggable=board.editable;card.dataset.id=c.cardId;
+        card.append(el("p","board-card-title",c.title));
+        const meta=el("div","board-card-meta");
+        meta.append(el("span","",c.createdBy===board.currentUserId?"Added by you":`Added by ${c.createdByName}`));
+        if(board.editable){
+          const tools=el("div","board-tools");
+          const move=async status=>{try{await api(`/api/gigs/${gigId}/board/cards/${c.cardId}`,{method:"PATCH",body:JSON.stringify({status})});await render()}catch(err){toast(err.message)}};
+          if(ci>0){const l=el("button","board-tool","←");l.type="button";l.title=`Move to ${COLUMNS[ci-1][1]}`;l.setAttribute("aria-label",l.title);l.onclick=()=>move(COLUMNS[ci-1][0]);tools.append(l)}
+          if(ci<2){const r=el("button","board-tool","→");r.type="button";r.title=`Move to ${COLUMNS[ci+1][1]}`;r.setAttribute("aria-label",r.title);r.onclick=()=>move(COLUMNS[ci+1][0]);tools.append(r)}
+          if(c.createdBy===board.currentUserId){
+            const del=el("button","board-tool danger","✕");del.type="button";del.title="Remove card";del.setAttribute("aria-label","Remove card");
+            del.onclick=async()=>{if(await confirmAction("Remove this card?",`"${c.title}" will be removed from the board.`,"Remove")){try{await api(`/api/gigs/${gigId}/board/cards/${c.cardId}`,{method:"DELETE"});await render()}catch(err){toast(err.message)}}};
+            tools.append(del);
+          }
+          meta.append(tools);
+          card.ondragstart=e=>{e.dataTransfer.setData("text/plain",String(c.cardId));card.classList.add("dragging")};
+          card.ondragend=()=>card.classList.remove("dragging");
+        }
+        card.append(meta);list.append(card);
+      });
+      if(!cards.length)list.append(el("p","board-empty","Nothing here yet"));
+      if(board.editable){
+        col.ondragover=e=>{e.preventDefault();col.classList.add("drop")};
+        col.ondragleave=()=>col.classList.remove("drop");
+        col.ondrop=async e=>{e.preventDefault();col.classList.remove("drop");const id=e.dataTransfer.getData("text/plain");if(!id)return;try{await api(`/api/gigs/${gigId}/board/cards/${id}`,{method:"PATCH",body:JSON.stringify({status:key})});await render()}catch(err){toast(err.message)}};
+      }
+      col.append(h,list);cols.append(col);
+    });
+    nodes.push(cols);
+    modal.replaceChildren(...nodes);
+    modal.querySelector(".board-add input")?.focus();
+  }
+  render();
+}
+
+/* ---------- Payments: project blocks + contract ---------- */
+const PAY_LABEL={PAID:"Paid",AWAITING_PAYMENT:"Awaiting payment",FROZEN:"Frozen (dispute)",REFUNDED:"Refunded"};
+function paymentStatusOf(g){return g.status==="COMPLETED"?"PAID":g.status==="DISPUTED"?"FROZEN":"AWAITING_PAYMENT"}
+export function renderPayments(container,gigs,{role,onPay}){
+  const projects=gigs.filter(g=>g.assignedFreelancerId&&["IN_PROGRESS","SUBMITTED","DISPUTED","COMPLETED"].includes(g.status));
+  const paid=projects.filter(g=>g.status==="COMPLETED").reduce((s,g)=>s+Number(g.budget||0),0);
+  const due=projects.filter(g=>g.status!=="COMPLETED").reduce((s,g)=>s+Number(g.budget||0),0);
+  const summary=el("div","stat-grid pay-summary");
+  [[role==="client"?"PAID OUT":"EARNED",`${money(paid)} tokens`],[role==="client"?"HELD IN ESCROW":"AWAITING PAYMENT",`${money(due)} tokens`],["PROJECTS",String(projects.length)]]
+    .forEach(([l,v])=>{const c=el("div","stat-card");c.append(el("span","",l),el("strong","",v));summary.append(c)});
+  const head=el("div","feed-head");head.append(el("h2","","Project payments"),feedStatus("Open a project to see its contract"));
+  const grid=el("div","feed-grid");
+  projects.forEach((g,i)=>{
+    const status=paymentStatusOf(g);
+    const card=el("article","feed-card pay-card");card.style.setProperty("--i",i%12);card.tabIndex=0;card.setAttribute("role","button");
+    const top=el("div","feed-card-top");top.append(el("span","feed-reward",`${money(g.budget)} tokens`),el("span",`pay-status ${status}`,PAY_LABEL[status]));
+    const body=el("div","feed-card-body");body.append(el("h3","",g.title),el("p","",g.description||"Campus project"));
+    const foot=el("div","feed-card-foot");foot.append(el("span","feed-meta",`Project ${statusLabel(g.status).toLowerCase()}`),el("span","feed-link","View contract →"));
+    card.append(top,body,foot);
+    const open=()=>openContract(g.gigId,{role,onPay});
+    card.onclick=open;card.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open()}};
+    grid.append(card);
+  });
+  if(!projects.length){const s=el("div","empty feed-empty");const b=el("b","");b.setAttribute("aria-hidden","true");s.append(b,el("p","",role==="client"?"Payments appear once you hire a freelancer.":"Payments appear once a client hires you."));grid.append(s)}
+  container.append(summary,head,grid);
+}
+export async function openContract(gigId,{role,onPay}={}){
+  const {modal,close,dismiss}=bigModal("contract-modal");
+  modal.append(el("p","feed-count","Loading contract…"));
+  let c;
+  try{c=await api(`/api/gigs/${gigId}/contract`)}catch(e){modal.replaceChildren(close,el("p","feed-count",e.message));return}
+  const head=el("div","board-head");
+  const t=el("div");t.append(el("p","board-kicker","CONTRACT"),el("h2","",c.title));
+  head.append(t,el("span",`pay-status ${c.paymentStatus}`,PAY_LABEL[c.paymentStatus]||c.paymentStatus));
+  const parties=el("div","contract-parties");
+  [["Client",c.clientName,c.clientEmail],["Freelancer",c.freelancerName,c.freelancerEmail]].forEach(([r,n,mail])=>{
+    const p=el("div","contract-party");p.append(el("span","contract-label",r),el("strong","",n));
+    if(mail){const a=el("a","contract-mail",mail);a.href=`mailto:${mail}`;p.append(a)}
+    parties.append(p);
+  });
+  const terms=el("dl","contract-terms");
+  [["Amount",`${money(c.amount)} tokens`],["Payment",PAY_LABEL[c.paymentStatus]||c.paymentStatus],["Project status",statusLabel(c.gigStatus)],["Deadline",String(c.deadline||"").slice(0,10)],["Started",String(c.createdAt||"").slice(0,10)]]
+    .forEach(([k,v])=>terms.append(el("dt","",k),el("dd","",v)));
+  const note=el("p","board-hint",c.paymentStatus==="PAID"?"The client released this payment to the freelancer.":
+    c.paymentStatus==="FROZEN"?"Payment is frozen while an administrator reviews the dispute.":
+    "The amount is held safely in escrow and is paid to the freelancer once the client approves the work.");
+  const nodes=[close,head,parties,terms,note];
+  if(c.description)nodes.splice(2,0,el("p","drawer-bio",c.description));
+  if(role==="client"&&c.gigStatus==="SUBMITTED"&&onPay){
+    const pay=el("button","feed-action",`Pay freelancer ${money(c.amount)} tokens`);pay.type="button";
+    pay.onclick=async()=>{if(await onPay({gigId:c.gigId,title:c.title,budget:c.amount}))dismiss()};
+    nodes.push(pay);
+  }
+  const board=el("button","small-button","Open project board");board.type="button";board.onclick=()=>{dismiss();openBoard(gigId)};
+  nodes.push(board);
+  modal.replaceChildren(...nodes);
+}
+
+/* ---------- Disputes ---------- */
+export async function openDispute(gig,after){
+  const d=await openModal("Open a dispute",[{name:"reason",label:`What went wrong with "${gig.title}"?`,tag:"textarea",required:true,placeholder:"Describe the problem clearly so an admin can help"}],"Review dispute");
+  if(!d)return false;
+  if(!await confirmAction("Open this dispute?",`The ${money(gig.budget)} token payment for "${gig.title}" will be frozen until an administrator resolves it. The other person will be notified.`,"Open dispute"))return false;
+  try{await api(`/api/gigs/${gig.gigId}/dispute`,{method:"POST",body:JSON.stringify({reason:d.reason})});toast("Dispute opened");await after?.();return true}catch(e){toast(e.message);return false}
+}
+export async function renderDisputes(container){
+  const head=el("div","feed-head");head.append(el("h2","","Your disputes"),feedStatus("Open a dispute from an active project"));
+  container.append(head);
+  let list;
+  try{list=await api("/api/disputes/mine")}catch(e){container.append(feedStatus(e.message));return}
+  if(!list.length){const s=el("div","empty feed-empty");const b=el("b","");b.setAttribute("aria-hidden","true");s.append(b,el("p","","No disputes. Hopefully it stays that way!"));container.append(s);return}
+  const wrap=el("div","dispute-list");
+  list.forEach(d=>{
+    const card=el("article","dispute-card");
+    const top=el("div","feed-card-top");top.append(el("h3","",d.gigTitle),el("span","status "+(d.status==="OPEN"?"DISPUTED":"COMPLETED"),d.status==="OPEN"?"OPEN":"RESOLVED"));
+    card.append(top,el("p","feed-meta",`Opened by ${d.raisedByName} · ${String(d.createdAt).slice(0,10)}`),el("p","dispute-reason",d.reason));
+    if(d.resolutionNotes)card.append(el("p","dispute-resolution",`Admin decision: ${d.resolutionNotes}`));
+    if(d.status==="OPEN"){
+      const ask=el("button","feed-action","Request admin resolution");ask.type="button";
+      ask.onclick=async()=>{
+        const m=await openModal("Ask an admin to resolve",[{name:"note",label:"Anything the admin should know? (optional)",tag:"textarea",required:false}],"Review request");
+        if(!m)return;
+        if(!await confirmAction("Send to an administrator?",`An admin will be notified to review the dispute on "${d.gigTitle}".`,"Send request"))return;
+        try{await api(`/api/disputes/${d.disputeId}/request-resolution`,{method:"POST",body:JSON.stringify({note:m.note})});toast("An administrator has been notified");ask.textContent="Admin notified ✓";ask.disabled=true}catch(e){toast(e.message)}
+      };
+      card.append(ask);
+    }
+    wrap.append(card);
+  });
+  container.append(wrap);
+}
+
+export function section(titleText,countText){
+  const s=el("section","showcase-section");
+  const h=el("div","showcase-head");h.append(el("h3","",titleText));if(countText!=null)h.append(el("span","feed-count",countText));
+  s.append(h);return s;
+}

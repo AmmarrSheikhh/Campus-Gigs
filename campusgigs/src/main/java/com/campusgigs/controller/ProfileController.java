@@ -6,6 +6,39 @@ import io.javalin.Javalin;
 
 public final class ProfileController {
     public ProfileController(Javalin app, ProfileService profiles) {
+        app.get("/api/skills", ctx -> {
+            try {
+                ctx.json(profiles.allSkills().stream()
+                        .map(skill -> new SkillView(skill.getSkillId(), skill.getSkillName()))
+                        .toList());
+            } catch (RuntimeException ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
+        app.get("/api/client/freelancers", ctx -> {
+            try {
+                String skill = ctx.queryParam("skillId");
+                String maxRate = ctx.queryParam("maxRate");
+                String minRating = ctx.queryParam("minRating");
+                var found = profiles.findFreelancers(ctx.queryParam("q"),
+                        skill == null || skill.isBlank() ? null : Integer.valueOf(skill),
+                        maxRate == null || maxRate.isBlank() ? null : new java.math.BigDecimal(maxRate),
+                        minRating == null || minRating.isBlank() ? null : new java.math.BigDecimal(minRating),
+                        ctx.queryParam("sort"));
+                ctx.json(found.stream().map(f -> new FreelancerCardView(f.getUserId(),
+                        f.getFullName(), f.getBio(), f.getHourlyRate(), f.getRating(),
+                        f.getSkills().stream()
+                                .sorted((l, r) -> String.CASE_INSENSITIVE_ORDER.compare(
+                                        l.getSkillName(), r.getSkillName()))
+                                .map(s -> new SkillView(s.getSkillId(), s.getSkillName()))
+                                .toList(),
+                        f.getCreatedAt())).toList());
+            } catch (NumberFormatException ex) {
+                ErrorMapper.handle(ctx, new IllegalArgumentException("Filters must be numbers"));
+            } catch (RuntimeException ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
         app.get("/api/freelancer/profile", ctx -> {
             try {
                 Integer userId = ctx.sessionAttribute("userId");

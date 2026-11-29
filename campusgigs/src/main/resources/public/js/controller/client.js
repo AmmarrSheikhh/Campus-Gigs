@@ -1,8 +1,142 @@
 import { api } from "../model/api.js";
-import { guard, toast, el, openModal, confirmAction } from "./dashboard.js";
+import { guard, toast, el, openModal, confirmAction, filterBar, feedStatus, chip, money, initials,
+  stars, ratingLine, projectCard, reviewItem, completedGigItem, section,
+  mountNotifications, openBoard, renderPayments, renderDisputes, openDispute, statusLabel, relativeDeadline } from "./dashboard.js";
 
-let gigs=[];const content=document.querySelector("#view-content");const title=document.querySelector("#view-title");
-async function load(){try{gigs=await guard("client");renderGigs()}catch(e){toast(e.message)}}
+let gigs=[];let skills=[];let reviewed=new Set();let me=null;
+const content=document.querySelector("#view-content");const title=document.querySelector("#view-title");
+async function load(view){
+  try{
+    gigs=(await guard("client")).filter(g=>g.status!=="CANCELLED");
+    const [s,r,m]=await Promise.all([api("/api/skills").catch(()=>[]),api("/api/client/reviews").catch(()=>[]),api("/api/me").catch(()=>null)]);
+    skills=s;reviewed=new Set(r);me=m;
+    if(me)document.querySelector("[data-wallet]").textContent=`${money(me.tokenBalance)} tokens`;
+    selectView(view||document.querySelector(".dash-nav button.active")?.dataset.view||"home");
+  }catch(e){toast(e.message)}
+}
+
+/* ---------- HOME: freelancers available to hire ---------- */
+function renderHome(){
+  title.textContent="Find talent.";
+  content.replaceChildren();
+  content.append(overviewBanner());
+  const filters=filterBar([
+    {name:"q",type:"search",label:"Search",placeholder:"Name, bio or skill"},
+    {name:"skillId",type:"select",label:"Skill",options:[{value:"",label:"All skills"},...skills.map(s=>({value:s.skillId,label:s.skillName}))]},
+    {name:"maxRate",type:"number",label:"Max rate / hr",placeholder:"Any"},
+    {name:"minRating",type:"select",label:"Rating",options:[{value:"",label:"Any rating"},{value:"3",label:"3★ and up"},{value:"4",label:"4★ and up"},{value:"4.5",label:"4.5★ and up"}]},
+    {name:"sort",type:"select",label:"Sort",options:[{value:"rating",label:"Top rated"},{value:"rate_asc",label:"Lowest rate"},{value:"rate_desc",label:"Highest rate"},{value:"newest",label:"Newest members"}]}
+  ],fetchTalent);
+  const status=feedStatus("Loading freelancers…");
+  const head=el("div","feed-head");head.append(el("h2","","Freelancers you can hire"),status);
+  const grid=el("div","feed-grid");
+  content.append(head,filters.node,grid);
+  async function fetchTalent(values){
+    grid.replaceChildren();status.textContent="Loading freelancers…";
+    try{
+      const people=await api(`/api/client/freelancers?${new URLSearchParams(values)}`);
+      people.forEach((f,i)=>grid.append(talentCard(f,i)));
+      status.textContent=people.length?`${people.length} freelancer${people.length===1?"":"s"} available · tap a card to see their profile`:"No freelancers match these filters";
+      if(!people.length)grid.append(emptyState("No freelancers match these filters. Try clearing some."));
+    }catch(e){status.textContent=e.message}
+  }
+  fetchTalent(filters.values());
+}
+function cardRating(rating){const r=Number(rating||0);return r?`${stars(r)} ${r.toFixed(1)}`:"New"}
+function talentCard(f,index){
+  const card=el("article","feed-card talent-card");card.style.setProperty("--i",index%12);
+  card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-label",`View ${f.fullName}'s profile`);
+  const top=el("div","talent-top");
+  const who=el("div","talent-who");who.append(el("h3","",f.fullName),el("span","talent-rating",cardRating(f.rating)));
+  top.append(el("div","talent-avatar",initials(f.fullName)),who);
+  const body=el("div","feed-card-body");body.append(el("p","",f.bio||"This freelancer hasn't written a bio yet."));
+  const tags=el("div","chips");(f.skills||[]).forEach(s=>tags.append(chip(s.skillName)));
+  if(!tags.children.length)tags.append(chip("No skills listed","muted"));
+  const foot=el("div","feed-card-foot");
+  foot.append(el("span","feed-reward",Number(f.hourlyRate)?`${money(f.hourlyRate)} tokens / hr`:"Rate on request"));
+  const hire=el("button","feed-action","Hire");hire.type="button";
+  hire.onclick=e=>{e.stopPropagation();hireFreelancer(f)};
+  foot.append(hire);
+  card.append(top,body,tags,foot);
+  card.onclick=()=>openProfile(f.userId);
+  card.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&e.target===card){e.preventDefault();openProfile(f.userId)}};
+  return card;
+}
+
+/* ---------- Freelancer profile panel ---------- */
+async function openProfile(freelancerId){
+  const backdrop=el("div","drawer-backdrop");
+  const drawer=el("aside","profile-drawer");drawer.setAttribute("role","dialog");drawer.setAttribute("aria-modal","true");
+  const close=el("button","drawer-close","×");close.type="button";close.setAttribute("aria-label","Close profile");
+  drawer.append(close,el("p","feed-count","Loading profile…"));
+  backdrop.append(drawer);document.body.append(backdrop);
+  requestAnimationFrame(()=>backdrop.classList.add("open"));
+  const dismiss=()=>{backdrop.classList.remove("open");document.removeEventListener("keydown",onKey);setTimeout(()=>backdrop.remove(),300)};
+  const onKey=e=>{if(e.key==="Escape")dismiss()};
+  document.addEventListener("keydown",onKey);
+  close.onclick=dismiss;backdrop.onclick=e=>{if(e.target===backdrop)dismiss()};
+  close.focus();
+  let s;
+  try{s=await api(`/api/client/freelancers/${freelancerId}`)}catch(e){drawer.replaceChildren(close,el("p","feed-count",e.message));return}
+
+  const header=el("header","drawer-header");
+  const who=el("div","drawer-who");
+  who.append(el("h2","",s.fullName),el("p","drawer-rating",ratingLine(s.rating,s.reviewCount)));
+  const meta=el("div","drawer-meta");
+  meta.append(chip(Number(s.hourlyRate)?`${money(s.hourlyRate)} tokens / hr`:"Rate on request"),chip(`Member since ${String(s.memberSince||"").slice(0,7)}`),chip(`${s.completedGigs.length} gig${s.completedGigs.length===1?"":"s"} completed`));
+  who.append(meta);
+  header.append(el("div","talent-avatar drawer-avatar",initials(s.fullName)),who);
+  const hire=el("button","feed-action","Hire for a gig");hire.type="button";
+  hire.onclick=()=>{dismiss();hireFreelancer({userId:s.userId,fullName:s.fullName})};
+
+  const about=section("About");about.append(el("p","drawer-bio",s.bio||"This freelancer hasn't written a bio yet."));
+  const skillSec=section("Skills");const tags=el("div","chips");(s.skills||[]).forEach(x=>tags.append(chip(x.name)));
+  if(!tags.children.length)tags.append(chip("No skills listed","muted"));skillSec.append(tags);
+
+  const projects=section("Past projects");
+  const pg=el("div","project-grid");s.projects.forEach(p=>pg.append(projectCard(p)));
+  if(!s.projects.length)pg.append(el("p","feed-count","No portfolio projects yet."));
+  projects.append(pg);
+
+  const done=section("Completed on Campus Gigs");
+  if(s.completedGigs.length)s.completedGigs.forEach(g=>done.append(completedGigItem(g)));
+  else done.append(el("p","feed-count","No completed gigs on Campus Gigs yet."));
+
+  const rev=section("Reviews",ratingLine(s.rating,s.reviewCount));
+  if(s.reviews.length)s.reviews.forEach(r=>rev.append(reviewItem(r)));
+  else rev.append(el("p","feed-count","No reviews yet."));
+
+  drawer.replaceChildren(close,header,hire,about,skillSec,projects,done,rev);
+}
+
+async function hireFreelancer(f){
+  const open=gigs.filter(g=>g.status==="OPEN");
+  if(!open.length){toast("Post a gig first, then you can hire for it.");selectView("post");return}
+  const d=await openModal(`Hire ${f.fullName}`,[{name:"gigId",label:"Which gig?",tag:"select",options:open.map(g=>({value:g.gigId,label:`${g.title} · ${money(g.budget)} tokens`}))}],"Continue");
+  if(!d)return;
+  const gig=open.find(g=>String(g.gigId)===String(d.gigId));
+  if(!await confirmAction(`Send a hire request to ${f.fullName}?`,`${f.fullName} will be notified and can accept or decline "${gig.title}". If they accept, the gig starts and the ${money(gig.budget)} token reward stays in escrow until you approve the work.`,"Send request"))return;
+  try{await api(`/api/client/gigs/${gig.gigId}/hire-requests/${f.userId}`,{method:"POST"});toast(`Hire request sent to ${f.fullName}`)}catch(e){toast(e.message)}
+}
+
+/* Pay = approve the submitted work and release escrow. Returns true when paid. */
+async function payFreelancer(g){
+  if(!await confirmAction("Approve and pay?",`This releases ${money(g.budget)} tokens to the freelancer for "${g.title}". It can't be undone.`,"Approve + pay"))return false;
+  try{await api(`/api/client/gigs/${g.gigId}/approve`,{method:"POST"});toast("Payment released. Marked as paid");await load();leaveReview(g);return true}catch(e){toast(e.message);return false}
+}
+
+/* ---------- Reviews ---------- */
+async function leaveReview(g){
+  const d=await openModal(`Review: ${g.title}`,[
+    {name:"rating",label:"Rating",tag:"select",options:[5,4,3,2,1].map(n=>({value:n,label:`${"★".repeat(n)}${"☆".repeat(5-n)}  ${n}/5`}))},
+    {name:"comment",label:"Comment (optional)",tag:"textarea",placeholder:"How was working with this freelancer?",required:false}
+  ],"Review rating");
+  if(!d)return;
+  if(!await confirmAction("Post this review?",`You're giving ${d.rating}/5 for "${g.title}". Reviews appear on the freelancer's public profile and can't be edited later.`,"Post review"))return;
+  try{await api(`/api/client/gigs/${g.gigId}/review`,{method:"POST",body:JSON.stringify({rating:Number(d.rating),comment:d.comment})});toast("Review posted");await load()}catch(e){toast(e.message)}
+}
+
+/* ---------- Shared bits ---------- */
 function panel(){return el("section","panel")}
 function emptyState(message){
   const state=el("div","empty");
@@ -26,10 +160,11 @@ function overviewBanner(){
   banner.append(copy,art);
   return banner;
 }
+
+/* ---------- MY GIGS (cancelled gigs are hidden) ---------- */
 function renderGigs(){
   title.textContent="My gigs.";
   content.replaceChildren();
-  content.append(overviewBanner());
   content.append(statGrid([{label:"OPEN",value:gigs.filter(g=>g.status==="OPEN").length},{label:"IN PROGRESS",value:gigs.filter(g=>g.status==="IN_PROGRESS").length},{label:"SUBMITTED",value:gigs.filter(g=>g.status==="SUBMITTED").length},{label:"COMPLETED",value:gigs.filter(g=>g.status==="COMPLETED").length}]));
   const p=panel();p.append(el("div","panel-head","POSTED GIGS"));
   if(!gigs.length)p.append(emptyState("No gigs posted yet."));
@@ -37,47 +172,124 @@ function renderGigs(){
     const row=el("div","gig-row");
     const summary=el("div","gig-summary");
     summary.append(el("h3","",g.title),el("p","",g.description||"Campus project"));
-    row.append(summary,el("p","",`${g.budget||g.budgetTokens||0} TOKENS`),el("p","",g.deadline?String(g.deadline).slice(0,10):"No deadline"),el("span","status "+g.status,g.status));
+    row.append(summary,el("p","",`${money(g.budget)} TOKENS`),el("p","",g.deadline?String(g.deadline).slice(0,10):"No deadline"),el("span","status "+g.status,g.status.replace("_"," ")));
     const actions=el("div","row-actions");
-    if(g.status==="OPEN"){const cancel=el("button","","CANCEL");cancel.onclick=async()=>{if(await confirmAction("Cancel this gig?",`This refunds ${(g.budget||g.budgetTokens||0)} tokens to your wallet.`,"Cancel gig")){try{await api(`/api/client/gigs/${g.gigId}`,{method:"DELETE"});toast("Gig cancelled and refunded");await load()}catch(e){toast(e.message)}}};actions.append(cancel)}
+    if(g.status==="OPEN"){
+      const cancel=el("button","","CANCEL");
+      cancel.onclick=async()=>{if(await confirmAction("Cancel this gig?",`"${g.title}" will be removed and ${money(g.budget)} tokens refunded to your wallet.`,"Cancel gig")){try{await api(`/api/client/gigs/${g.gigId}`,{method:"DELETE"});toast("Gig cancelled and refunded");await load()}catch(e){toast(e.message)}}};
+      actions.append(cancel);
+    }
+    if(g.assignedFreelancerId){
+      const who=el("button","","FREELANCER");who.onclick=()=>openProfile(g.assignedFreelancerId);actions.append(who);
+      const board=el("button","","BOARD");board.onclick=()=>openBoard(g.gigId);actions.append(board);
+    }
+    if(["IN_PROGRESS","SUBMITTED"].includes(g.status)){
+      const dispute=el("button","","DISPUTE");dispute.onclick=()=>openDispute(g,()=>load());actions.append(dispute);
+    }
+    if(g.status==="COMPLETED"){
+      if(reviewed.has(g.gigId))actions.append(el("span","status COMPLETED","REVIEWED"));
+      else{const rv=el("button","","REVIEW");rv.onclick=()=>leaveReview(g);actions.append(rv)}
+    }
     row.append(actions);p.append(row);
   });content.append(p);
 }
+
+/* ---------- POST A GIG (with confirmation) ---------- */
 async function postGig(){
   title.textContent="Post a gig.";
   content.replaceChildren();
+  const balance=Number(me?.tokenBalance||0);
   const p=panel();p.append(el("div","panel-head","NEW GIG / ESCROW PREVIEW"));
   const form=el("div","modal-form");form.style.padding="22px";
-  ["Title","Description","Reward","Deadline"].forEach((label,i)=>{const wrap=el("label","",label);const input=i===1?el("textarea",""):el("input","");input.name=["title","description","budget","deadline"][i];if(i===2)input.type="number";if(i===3)input.type="datetime-local";input.required=true;wrap.append(input);form.append(wrap)});
-  const preview=el("div","split-preview","Balance 1,000 → ");preview.append(el("b","","880"));form.append(preview);
-  const submit=el("button","primary","Lock escrow + post");submit.onclick=async()=>{const inputs=form.querySelectorAll("input,textarea");const data={title:inputs[0].value,description:inputs[1].value,budget:Number(inputs[2].value),deadline:inputs[3].value,skillIds:[]};if(!data.title||!data.description||!data.budget||!data.deadline){toast("Complete every field");return}try{await api("/api/client/gigs",{method:"POST",body:JSON.stringify(data)});toast("Gig posted and escrow locked");await load()}catch(e){toast(e.message)}};form.append(submit);p.append(form);content.append(p);
-  const reward=form.querySelector('[name="budget"]');reward.oninput=()=>preview.replaceChildren(document.createTextNode("Preview: 1,000 → "),el("b","",String(1000-(Number(reward.value)||0))));
+  ["Title","Description","Reward","Deadline"].forEach((label,i)=>{const wrap=el("label","",label);const input=i===1?el("textarea",""):el("input","");input.name=["title","description","budget","deadline"][i];if(i===2){input.type="number";input.min="1"}if(i===3)input.type="datetime-local";input.required=true;wrap.append(input);form.append(wrap)});
+  const preview=el("div","split-preview");form.append(preview);
+  const reward=form.querySelector('[name="budget"]');
+  const paint=()=>{const r=Number(reward.value)||0;preview.replaceChildren(document.createTextNode(`Wallet ${money(balance)} → `),el("b","",money(balance-r)),document.createTextNode(" tokens after locking the reward"))};
+  reward.oninput=paint;paint();
+  const error=el("p","form-error");error.setAttribute("role","alert");form.append(error);
+  const submit=el("button","primary","Lock escrow + post");
+  submit.onclick=async()=>{
+    const inputs=form.querySelectorAll("input,textarea");
+    const data={title:inputs[0].value.trim(),description:inputs[1].value.trim(),budget:Number(inputs[2].value),deadline:inputs[3].value,skillIds:[]};
+    error.textContent="";
+    if(!data.title||!data.description||!data.budget||!data.deadline){error.textContent="Complete every field before posting.";toast("Complete every field");return}
+    if(data.budget>balance){error.textContent=`The reward is more than your wallet balance (${money(balance)} tokens).`;return}
+    if(!await confirmAction("Post this gig?",`"${data.title}" goes live for freelancers and ${money(data.budget)} tokens are locked in escrow (wallet → ${money(balance-data.budget)}). You can cancel for a refund while it's open.`,"Post gig"))return;
+    try{await api("/api/client/gigs",{method:"POST",body:JSON.stringify(data)});toast("Gig posted and escrow locked");await load("gigs")}catch(e){error.textContent=e.message;toast(e.message)}
+  };
+  form.append(submit);p.append(form);content.append(p);
 }
+
+/* ---------- APPLICANTS ---------- */
 async function review(){
   title.textContent="Applicants.";
   content.replaceChildren();
   const p=panel();p.append(el("div","panel-head","APPLICATIONS"));
   if(!gigs.length){p.append(emptyState("Post a gig to receive applications."));content.append(p);return}
+  let any=false;
   for(const g of gigs.filter(x=>x.status==="OPEN")){
     try{const apps=await api(`/api/client/gigs/${g.gigId}/applications`);
-      if(!apps.length)continue;
-      apps.forEach((a,i)=>{const row=el("div","gig-row");row.append(el("div","",`${String(i+1).padStart(2,"0")} / Applicant ${a.freelancerId||a.applicationId}`),el("p","",a.coverNote||"No cover note"),el("p","",`${a.proposedBid||g.budget||0} TOKENS`),el("span","status "+(a.status||"PENDING"),a.status||"PENDING"));
-      const actions=el("div","row-actions");const hire=el("button","","HIRE");hire.onclick=async()=>{if(await confirmAction("Hire this applicant?",`This assigns the gig and rejects all other applicants. The locked reward remains ${g.budget||0} tokens.`,"Hire applicant")){try{await api(`/api/client/gigs/${g.gigId}/applications/${a.applicationId}/hire`,{method:"POST"});toast("Applicant hired");await load()}catch(e){toast(e.message)}}};actions.append(hire);row.append(actions);p.append(row)})
+      if(!apps.length)continue;any=true;
+      apps.forEach(a=>{const row=el("div","gig-row");
+        const who=el("div","gig-summary");who.append(el("h3","",a.freelancerName||`Applicant ${a.freelancerId}`),el("p","",`For: ${g.title}`));
+        row.append(who,el("p","",a.coverNote||"No cover note"),el("p","",`${money(a.proposedBid||g.budget)} TOKENS`),el("span","status "+(a.status||"PENDING"),a.status||"PENDING"));
+        const actions=el("div","row-actions");
+        const view=el("button","","PROFILE");view.onclick=()=>openProfile(a.freelancerId);
+        const hire=el("button","","HIRE");hire.onclick=async()=>{if(await confirmAction(`Hire ${a.freelancerName||"this applicant"}?`,`This assigns "${g.title}" and declines all other applicants. The locked reward remains ${money(g.budget)} tokens.`,"Hire applicant")){try{await api(`/api/client/gigs/${g.gigId}/applications/${a.applicationId}/hire`,{method:"POST"});toast("Applicant hired");await load()}catch(e){toast(e.message)}}};
+        actions.append(view,hire);row.append(actions);p.append(row)})
     }catch(e){/* gig may have no applications */}
   }
+  if(!any)p.append(emptyState("No applications yet. Freelancers will appear here when they apply."));
   content.append(p);
 }
+
+/* ---------- REVIEW WORK: projects your hired freelancers are working on ---------- */
 function submitted(){
   title.textContent="Review work.";content.replaceChildren();
-  const p=panel();p.append(el("div","panel-head","SUBMITTED GIGS"));
-  const items=gigs.filter(g=>g.status==="SUBMITTED");
-  if(!items.length)p.append(emptyState("No submissions waiting for review."));
-  else items.forEach(g=>{const row=el("div","gig-row");row.append(el("div","",g.title),el("p","",g.submissionNotes||"No notes"),el("p","",`${g.budget||0} TOKENS`),el("span","status SUBMITTED","SUBMITTED"));const actions=el("div","row-actions");const approve=el("button","","APPROVE");approve.onclick=async()=>{if(await confirmAction("Approve this work?",`This releases ${g.budget||0} tokens to the freelancer. This cannot be undone.`,"Approve + release")){try{await api(`/api/client/gigs/${g.gigId}/approve`,{method:"POST"});toast("Escrow released");await load()}catch(e){toast(e.message)}}};const dispute=el("button","","DISPUTE");dispute.onclick=async()=>{const d=await openModal("Raise a dispute",[ {name:"reason",label:"Reason",tag:"textarea",required:true}],"Open dispute");if(d){try{await api(`/api/gigs/${g.gigId}/dispute`,{method:"POST",body:JSON.stringify(d)});toast("Dispute raised");await load()}catch(e){toast(e.message)}}};actions.append(approve,dispute);row.append(actions);p.append(row)});content.append(p);
+  const p=panel();p.append(el("div","panel-head","HIRED PROJECTS · CLICK ONE TO OPEN ITS BOARD"));
+  const items=gigs.filter(g=>["IN_PROGRESS","SUBMITTED","DISPUTED"].includes(g.status));
+  if(!items.length)p.append(emptyState("No projects in progress. Hire a freelancer to get started."));
+  else items.forEach(g=>{
+    const row=el("div","gig-row clickable");row.tabIndex=0;row.setAttribute("role","button");row.setAttribute("aria-label",`Open board for ${g.title}`);
+    const summary=el("div","gig-summary");
+    summary.append(el("h3","",g.title),el("p","",g.status==="SUBMITTED"?`Submitted: ${g.submissionNotes||"No notes"}`:relativeDeadline(g.deadline)));
+    row.append(summary,el("p","",`${money(g.budget)} TOKENS`),el("span","status "+g.status,statusLabel(g.status)));
+    row.onclick=e=>{if(!e.target.closest("button"))openBoard(g.gigId)};
+    row.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&e.target===row){e.preventDefault();openBoard(g.gigId)}};
+    const actions=el("div","row-actions");
+    const board=el("button","","BOARD");board.onclick=()=>openBoard(g.gigId);actions.append(board);
+    if(g.status==="SUBMITTED"){const approve=el("button","","APPROVE + PAY");approve.onclick=()=>payFreelancer(g);actions.append(approve)}
+    if(["IN_PROGRESS","SUBMITTED"].includes(g.status)){const dispute=el("button","","DISPUTE");dispute.onclick=()=>openDispute(g,()=>load());actions.append(dispute)}
+    row.append(actions);p.append(row);
+  });
+  content.append(p);
 }
-async function ledger(){
-  title.textContent="Activity.";content.replaceChildren();const p=panel();p.append(el("div","panel-head","LEDGER"));
-  try{const entries=await api("/api/ledger/me");if(!entries.length)p.append(emptyState("No activity yet."));else entries.forEach(x=>{const row=el("div","gig-row");row.append(el("div","",x.entryType||"Ledger event"),el("p","",`${x.amount||0} TOKENS`),el("p","",String(x.createdAt||"").slice(0,10)));p.append(row)})}catch(e){p.append(emptyState(e.message))}content.append(p);
+
+/* ---------- ACTIVITY: current and past projects ---------- */
+function activity(){
+  title.textContent="Activity.";content.replaceChildren();
+  const groups=[
+    ["CURRENT PROJECTS",gigs.filter(g=>["OPEN","IN_PROGRESS","SUBMITTED","DISPUTED"].includes(g.status)),"No current projects. Post a gig to start one."],
+    ["PAST PROJECTS",gigs.filter(g=>g.status==="COMPLETED"),"Completed projects will show up here."]
+  ];
+  groups.forEach(([label,list,empty])=>{
+    const p=panel();p.append(el("div","panel-head",label));
+    if(!list.length)p.append(emptyState(empty));
+    list.forEach(g=>{
+      const row=el("div","gig-row");
+      const summary=el("div","gig-summary");summary.append(el("h3","",g.title),el("p","",`Posted ${String(g.createdAt||"").slice(0,10)}`));
+      row.append(summary,el("p","",`${money(g.budget)} TOKENS`),el("span","status "+g.status,statusLabel(g.status)));
+      const actions=el("div","row-actions");
+      if(g.assignedFreelancerId){const b=el("button","","BOARD");b.onclick=()=>openBoard(g.gigId);actions.append(b)}
+      row.append(actions);p.append(row);
+    });
+    content.append(p);
+  });
 }
+function payments(){title.textContent="Payments.";content.replaceChildren();renderPayments(content,gigs,{role:"client",onPay:payFreelancer})}
+function disputesView(){title.textContent="Disputes.";content.replaceChildren();renderDisputes(content)}
+
+/* ---------- Navigation ---------- */
 const viewButtons=[...document.querySelectorAll("[data-view]")];
 const viewNav=document.querySelector(".dash-nav");
 function moveViewSlider(button){
@@ -89,12 +301,22 @@ function moveViewSlider(button){
   viewNav.style.setProperty("--dash-nav-width",`${buttonBounds.width}px`);
   viewNav.style.setProperty("--dash-nav-height",`${buttonBounds.height}px`);
 }
-viewButtons.forEach(b=>b.onclick=()=>{
+const clientViews={home:renderHome,gigs:renderGigs,post:postGig,review:review,submitted:submitted,ledger:activity,payments:payments,disputes:disputesView};
+function selectView(view){
+  const b=viewButtons.find(x=>x.dataset.view===view)||viewButtons[0];
   viewButtons.forEach(x=>x.classList.toggle("active",x===b));
   moveViewSlider(b);
-  ({gigs:[renderGigs,"My gigs."],post:[postGig,"Post a gig."],review:[review,"Applicants."],submitted:[submitted,"Review work."],ledger:[ledger,"Activity."]})[b.dataset.view][0]();
-});
+  clientViews[b.dataset.view]();
+}
+viewButtons.forEach(b=>b.onclick=()=>selectView(b.dataset.view));
 moveViewSlider(viewButtons.find(button=>button.classList.contains("active")));
-document.querySelector("#post-gig").onclick=()=>document.querySelector('[data-view="post"]').click();
+document.querySelector("#post-gig").onclick=()=>selectView("post");
 document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{method:"POST"});location.assign("/")};
-load();
+mountNotifications(async n=>{
+  const target={NEW_APPLICATION:"review",HIRE_ACCEPTED:"submitted",HIRE_DECLINED:"home",WORK_SUBMITTED:"submitted",BOARD_CARD:"submitted",
+    DISPUTE_OPENED:"disputes",DISPUTE_RESOLVED:"disputes",DISPUTE_ESCALATED:"disputes"}[n.type]||"gigs";
+  await load(target);
+  if(n.type==="BOARD_CARD"&&n.gigId)openBoard(n.gigId);
+});
+window.addEventListener("resize",()=>moveViewSlider(viewButtons.find(b=>b.classList.contains("active"))));
+load("home");

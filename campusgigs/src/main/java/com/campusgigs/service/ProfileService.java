@@ -63,6 +63,60 @@ public class ProfileService {
         users.updateProfile(freelancer);
     }
 
+    public List<Skill> allSkills() {
+        return skills.findAll().stream()
+                .sorted((left, right) -> String.CASE_INSENSITIVE_ORDER.compare(
+                        left.getSkillName(), right.getSkillName()))
+                .toList();
+    }
+
+    /**
+     * Active freelancers for the client talent list.
+     *
+     * @param search    matched against name, bio and skill names (case-insensitive), optional
+     * @param skillId   only freelancers with this skill, optional
+     * @param maxRate   hourly rate ceiling, optional
+     * @param minRating minimum average rating, optional
+     * @param sort      {@code rating} (default), {@code rate_asc}, {@code rate_desc}, {@code newest}
+     */
+    public List<Freelancer> findFreelancers(String search, Integer skillId, BigDecimal maxRate,
+                                            BigDecimal minRating, String sort) {
+        String needle = search == null || search.isBlank() ? null
+                : search.trim().toLowerCase(java.util.Locale.ROOT);
+        java.util.Comparator<Freelancer> order = switch (sort == null ? "rating" : sort) {
+            case "rate_asc" -> java.util.Comparator.comparing(Freelancer::getHourlyRate,
+                    java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()));
+            case "rate_desc" -> java.util.Comparator.comparing(Freelancer::getHourlyRate,
+                    java.util.Comparator.nullsLast(java.util.Comparator.<BigDecimal>reverseOrder()));
+            case "newest" -> java.util.Comparator.comparing(Freelancer::getCreatedAt,
+                    java.util.Comparator.nullsLast(java.util.Comparator.<java.time.LocalDateTime>reverseOrder()));
+            case "rating" -> java.util.Comparator.comparing(Freelancer::getRating,
+                    java.util.Comparator.nullsLast(java.util.Comparator.<BigDecimal>reverseOrder()));
+            default -> throw new IllegalArgumentException("Unknown sort option");
+        };
+        return users.findAll().stream()
+                .filter(user -> user instanceof Freelancer && user.isActive())
+                .map(Freelancer.class::cast)
+                .filter(f -> skillId == null
+                        || f.getSkills().stream().anyMatch(s -> s.getSkillId() == skillId))
+                .filter(f -> maxRate == null
+                        || (f.getHourlyRate() != null && f.getHourlyRate().compareTo(maxRate) <= 0))
+                .filter(f -> minRating == null
+                        || (f.getRating() != null && f.getRating().compareTo(minRating) >= 0))
+                .filter(f -> needle == null || matches(f, needle))
+                .sorted(order.thenComparing(Freelancer::getUserId))
+                .toList();
+    }
+
+    private static boolean matches(Freelancer f, String needle) {
+        if (contains(f.getFullName(), needle) || contains(f.getBio(), needle)) return true;
+        return f.getSkills().stream().anyMatch(s -> contains(s.getSkillName(), needle));
+    }
+
+    private static boolean contains(String value, String needle) {
+        return value != null && value.toLowerCase(java.util.Locale.ROOT).contains(needle);
+    }
+
     private Freelancer requireFreelancer(int userId) {
         User found = users.findById(userId);
         if (!(found instanceof Freelancer freelancer)) {

@@ -42,6 +42,21 @@ CREATE TABLE FREELANCER_PROFILES (
     CONSTRAINT fk_freelancer_user FOREIGN KEY (freelancer_id) REFERENCES USERS(user_id)
 );
 
+CREATE TABLE PORTFOLIO_PROJECTS (
+    project_id INT IDENTITY PRIMARY KEY,
+    freelancer_id INT NOT NULL,
+    title NVARCHAR(120) NOT NULL,
+    description NVARCHAR(2000) NULL,
+    project_url VARCHAR(300) NULL,
+    tech NVARCHAR(400) NULL,
+    completed_on DATE NULL,
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT fk_portfolio_freelancer FOREIGN KEY (freelancer_id)
+        REFERENCES FREELANCER_PROFILES(freelancer_id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_portfolio_freelancer ON PORTFOLIO_PROJECTS(freelancer_id);
+
 CREATE TABLE ADMIN_PROFILES (
     admin_id INT PRIMARY KEY,
     admin_code VARCHAR(40) NOT NULL,
@@ -101,6 +116,65 @@ CREATE TABLE GIG_APPLICATIONS (
     CONSTRAINT fk_gig_application_freelancer FOREIGN KEY (freelancer_id)
         REFERENCES FREELANCER_PROFILES(freelancer_id)
 );
+
+CREATE TABLE REVIEWS (
+    review_id INT IDENTITY PRIMARY KEY,
+    gig_id INT NOT NULL,
+    client_id INT NOT NULL,
+    freelancer_id INT NOT NULL,
+    rating INT NOT NULL,
+    comment NVARCHAR(1000) NULL,
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT uq_review_gig UNIQUE (gig_id),
+    CONSTRAINT ck_review_rating CHECK (rating BETWEEN 1 AND 5),
+    CONSTRAINT fk_review_gig FOREIGN KEY (gig_id) REFERENCES GIGS(gig_id),
+    CONSTRAINT fk_review_client FOREIGN KEY (client_id) REFERENCES USERS(user_id),
+    CONSTRAINT fk_review_freelancer FOREIGN KEY (freelancer_id) REFERENCES USERS(user_id)
+);
+
+CREATE INDEX ix_reviews_freelancer ON REVIEWS(freelancer_id);
+
+CREATE TABLE NOTIFICATIONS (
+    notification_id INT IDENTITY PRIMARY KEY,
+    user_id INT NOT NULL,
+    type VARCHAR(30) NOT NULL,
+    message NVARCHAR(300) NOT NULL,
+    gig_id INT NULL,
+    is_read BIT NOT NULL DEFAULT 0,
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT fk_notification_user FOREIGN KEY (user_id) REFERENCES USERS(user_id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_notifications_user ON NOTIFICATIONS(user_id, is_read, created_at);
+
+CREATE TABLE HIRE_REQUESTS (
+    request_id INT IDENTITY PRIMARY KEY,
+    gig_id INT NOT NULL,
+    client_id INT NOT NULL,
+    freelancer_id INT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT ck_hire_request_status CHECK (status IN ('PENDING','ACCEPTED','DECLINED','CLOSED')),
+    CONSTRAINT fk_hire_request_gig FOREIGN KEY (gig_id) REFERENCES GIGS(gig_id),
+    CONSTRAINT fk_hire_request_client FOREIGN KEY (client_id) REFERENCES USERS(user_id),
+    CONSTRAINT fk_hire_request_freelancer FOREIGN KEY (freelancer_id) REFERENCES USERS(user_id)
+);
+
+CREATE INDEX ix_hire_requests_freelancer ON HIRE_REQUESTS(freelancer_id, status);
+
+CREATE TABLE TASK_CARDS (
+    card_id INT IDENTITY PRIMARY KEY,
+    gig_id INT NOT NULL,
+    title NVARCHAR(200) NOT NULL,
+    status VARCHAR(10) NOT NULL DEFAULT 'TODO',
+    created_by INT NOT NULL,
+    created_at DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT ck_task_card_status CHECK (status IN ('TODO','DOING','DONE')),
+    CONSTRAINT fk_task_card_gig FOREIGN KEY (gig_id) REFERENCES GIGS(gig_id),
+    CONSTRAINT fk_task_card_user FOREIGN KEY (created_by) REFERENCES USERS(user_id)
+);
+
+CREATE INDEX ix_task_cards_gig ON TASK_CARDS(gig_id);
 
 CREATE TABLE ESCROW_TRANSACTIONS (
     transaction_id INT IDENTITY PRIMARY KEY,

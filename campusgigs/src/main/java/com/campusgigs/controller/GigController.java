@@ -21,7 +21,8 @@ public final class GigController {
         app.get("/api/gigs", ctx -> handle(ctx, () -> {
             GigFilter filter = new GigFilter(integerQuery(ctx, "skillId"),
                     decimalQuery(ctx, "minBudget"), decimalQuery(ctx, "maxBudget"),
-                    dateQuery(ctx, "deadlineBefore"));
+                    dateQuery(ctx, "deadlineBefore"), ctx.queryParam("q"),
+                    ctx.queryParam("sort"));
             int page = integerOrDefault(ctx, "page", 1);
             int pageSize = integerOrDefault(ctx, "pageSize", 20);
             ctx.json(gigs.browse(filter, page, pageSize));
@@ -55,6 +56,21 @@ public final class GigController {
                             pathId(ctx, "applicationId"));
                     ctx.status(204);
                 }));
+        app.post("/api/client/gigs/{gigId}/hire-requests/{freelancerId}", ctx -> handle(ctx, () -> {
+            int requestId = gigs.requestHire(pathId(ctx, "gigId"), sessionUserId(ctx),
+                    pathId(ctx, "freelancerId"));
+            ctx.status(201).json(java.util.Map.of("requestId", requestId));
+        }));
+        app.get("/api/freelancer/hire-requests", ctx -> handle(ctx,
+                () -> ctx.json(gigs.pendingHireRequests(sessionUserId(ctx)))));
+        app.post("/api/freelancer/hire-requests/{requestId}/accept", ctx -> handle(ctx, () -> {
+            gigs.respondToHireRequest(pathId(ctx, "requestId"), sessionUserId(ctx), true);
+            ctx.status(204);
+        }));
+        app.post("/api/freelancer/hire-requests/{requestId}/decline", ctx -> handle(ctx, () -> {
+            gigs.respondToHireRequest(pathId(ctx, "requestId"), sessionUserId(ctx), false);
+            ctx.status(204);
+        }));
         app.post("/api/client/gigs/{gigId}/approve", ctx -> handle(ctx, () -> {
             gigs.approve(pathId(ctx, "gigId"), sessionUserId(ctx));
             ctx.status(204);

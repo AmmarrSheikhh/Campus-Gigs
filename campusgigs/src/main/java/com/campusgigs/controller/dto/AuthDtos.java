@@ -25,4 +25,9 @@ public final class AuthDtos {
     public record AdminActivityView(java.util.List<GigActivityView> gigs,
                                     java.util.List<LedgerActivityView> transactions) {}
     public record StatusRequest(String status) {}
+    public record FreelancerCardView(int userId, String fullName, String bio,
+                                     java.math.BigDecimal hourlyRate,
+                                     java.math.BigDecimal rating,
+                                     java.util.List<SkillView> skills,
+                                     java.time.LocalDateTime memberSince) {}
 }

@@ -329,6 +329,7 @@ signupForm.addEventListener("submit", async event => {
   event.preventDefault();
   if (!validateSignup()) return;
   const data = Object.fromEntries(new FormData(signupForm));
+  delete data.confirmPassword;
   data.department = "";
   data.campusBlock = "";
   const error = signupForm.querySelector("[data-error]");
@@ -472,6 +473,51 @@ document.querySelectorAll("[data-reveal]").forEach(element => {
   else revealObserver.observe(element);
 });
 
+/* Role cards: the card nearest the centre is "in focus" (bigger, brighter, list pops in);
+   the outlined watermark word and glows drift with the horizontal scroll. */
+const storyCards = [...document.querySelectorAll(".story-strip article")];
+const storyDots = [...document.querySelectorAll(".story-progress i")];
+function updateStoryFocus() {
+  if (!storyCards.length) return;
+  const motion = document.body.classList.contains("scroll-motion-enabled");
+  const view = storyViewport?.getBoundingClientRect() || { left: 0, width: innerWidth };
+  const centre = view.left + view.width / 2;
+  let best = 0, bestFocus = -1;
+  storyCards.forEach((card, index) => {
+    const rect = card.getBoundingClientRect();
+    const dx = rect.left + rect.width / 2 - centre;
+    const focus = motion ? Math.max(0, 1 - Math.abs(dx) / (view.width * .8)) : 1;
+    card.style.setProperty("--focus", focus.toFixed(3));
+    card.style.setProperty("--shift", (motion ? dx * -.14 : 0).toFixed(1));
+    card.style.setProperty("--dir", dx < 0 ? "-1" : "1");
+    card.classList.toggle("is-focus", !motion || focus > .55);
+    if (focus > bestFocus) { bestFocus = focus; best = index; }
+  });
+  storyDots.forEach((dot, index) => dot.classList.toggle("active", index === best));
+}
+storyCards.forEach(card => {
+  card.addEventListener("pointermove", event => {
+    if (reducedMotionQuery.matches || event.pointerType === "touch") return;
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty("--rx", `${((event.clientY - rect.top) / rect.height - .5) * -6}deg`);
+    card.style.setProperty("--ry", `${((event.clientX - rect.left) / rect.width - .5) * 8}deg`);
+    card.style.setProperty("--gx", `${(event.clientX - rect.left) / rect.width * 100}%`);
+    card.style.setProperty("--gy", `${(event.clientY - rect.top) / rect.height * 100}%`);
+  });
+  card.addEventListener("pointerleave", () => {
+    card.style.setProperty("--rx", "0deg");
+    card.style.setProperty("--ry", "0deg");
+  });
+});
+const aboutSection = document.querySelector(".about");
+aboutSection?.addEventListener("pointermove", event => {
+  if (reducedMotionQuery.matches) return;
+  const rect = aboutSection.getBoundingClientRect();
+  aboutSection.style.setProperty("--mx", `${(event.clientX - rect.left) / rect.width * 100}%`);
+  aboutSection.style.setProperty("--my", `${(event.clientY - rect.top) / rect.height * 100}%`);
+});
+updateStoryFocus();
+
 function onScroll() {
   if (scrollFrame) return;
   scrollFrame = requestAnimationFrame(() => {
@@ -502,6 +548,7 @@ function onScroll() {
       const amount = Math.max(0, Math.min(1, -sectionTop / horizontalTravel));
       storyTrack.style.transform = `translate3d(${-horizontalTravel * amount}px,0,0)`;
     }
+    updateStoryFocus();
 
     const timeline = document.querySelector(".timeline");
     const timelineLine = document.querySelector(".timeline-line span");
