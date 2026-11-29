@@ -3,7 +3,37 @@
 A student freelance marketplace where students hire students and pay only when the work is approved.</p>
 
 ---
+## 👥 Group Members
 
+<div align="center">
+
+<p><b>Section:</b> BSE-5A</p>
+
+<table>
+<tr>
+<td align="center" width="200">
+<h3>👨‍💻</h3>
+<b>Ammar Arif</b><br>
+<code>24L-3067</code>
+</td>
+<td align="center" width="200">
+<h3>👩‍💻</h3>
+<b>Zainab Sharif</b><br>
+<code>24L-3078</code>
+</td>
+<td align="center" width="200">
+<h3>👩‍💻</h3>
+<b>Rida Fatima</b><br>
+<code>23L-6021</code>
+</td>
+</tr>
+</table>
+
+</div>
+---
+
+
+---
 ## How it works
 
 1. **Post a gig.** Describe the job, set a budget and deadline, and pick the skills you need.
