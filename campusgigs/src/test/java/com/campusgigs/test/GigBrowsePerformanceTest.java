@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GigBrowsePerformanceTest {
     private static final String TEST_URL =
-            "jdbc:h2:mem:test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1";
+            "jdbc:h2:mem:test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1";
 
     @Test
     void browsingFiveThousandOpenGigsReturnsPageUnderFiveHundredMilliseconds() throws Exception {

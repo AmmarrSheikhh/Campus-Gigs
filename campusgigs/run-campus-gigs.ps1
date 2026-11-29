@@ -23,13 +23,13 @@ if ($listener) {
 }
 
 if ([string]::IsNullOrWhiteSpace($env:CAMPUS_GIGS_DB_URL)) {
-    $env:CAMPUS_GIGS_DB_URL = 'jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true'
+    $env:CAMPUS_GIGS_DB_URL = 'jdbc:postgresql://localhost:5432/campusgigs'
 }
 if ([string]::IsNullOrWhiteSpace($env:CAMPUS_GIGS_DB_USER)) {
     $env:CAMPUS_GIGS_DB_USER = 'campusgigs'
 }
 if ([string]::IsNullOrWhiteSpace($env:CAMPUS_GIGS_DB_PASSWORD)) {
-    $securePassword = Read-Host 'SQL Server password' -AsSecureString
+    $securePassword = Read-Host 'PostgreSQL password' -AsSecureString
     $passwordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
     try {
         $env:CAMPUS_GIGS_DB_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
@@ -58,7 +58,7 @@ $ready = $false
 while ((Get-Date) -lt $startupDeadline) {
     $javaProcess.Refresh()
     if ($javaProcess.HasExited) {
-        Write-Error "Campus Gigs exited during startup (code $($javaProcess.ExitCode)). Check the SQL Server login and startup output above."
+        Write-Error "Campus Gigs exited during startup (code $($javaProcess.ExitCode)). Check the PostgreSQL login and startup output above."
         exit $javaProcess.ExitCode
     }
 

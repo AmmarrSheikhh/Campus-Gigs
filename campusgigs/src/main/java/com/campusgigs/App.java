@@ -37,12 +37,16 @@ import com.campusgigs.util.SmtpPasswordResetMailer;
 import com.campusgigs.util.SnapshotSerializer;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import com.campusgigs.util.SchemaBootstrap;
 import io.javalin.Javalin;
 import io.javalin.json.JavalinJackson;
 
 public final class App {
     public static void main(String[] args) {
         HibernateUtil.getSessionFactory();
+        SchemaBootstrap.ensureSupportTables(
+                System.getenv().getOrDefault("CAMPUS_GIGS_DB_URL", JDBCConnectionManager.DEFAULT_URL),
+                JDBCConnectionManager::getUncheckedConnection);
         UserDAO users = new UserDAO();
         SkillDAO skills = new SkillDAO();
         PasswordHasher passwords = new PasswordHasher();

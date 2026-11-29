@@ -113,13 +113,13 @@
         </plugins>
       </build>
       <properties>
-        <campus.db.url>jdbc:h2:mem:test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1</campus.db.url>
+        <campus.db.url>jdbc:h2:mem:test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1</campus.db.url>
       </properties>
     </profile>
     <profile>
-      <id>mssql</id>
+      <id>postgres</id>
       <properties>
-        <campus.db.url>jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true</campus.db.url>
+        <campus.db.url>jdbc:postgresql://localhost:5432/campusgigs</campus.db.url>
       </properties>
     </profile>
   </profiles>

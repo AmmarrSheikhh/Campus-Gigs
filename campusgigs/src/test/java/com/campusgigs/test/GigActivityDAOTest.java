@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class GigActivityDAOTest {
     @Test
     void findsUserGigsAsClientOrFreelancerInNewestFirstOrder() throws Exception {
-        String url = "jdbc:h2:mem:gig-activity;MODE=MSSQLServer;DB_CLOSE_DELAY=-1";
+        String url = "jdbc:h2:mem:gig-activity;MODE=PostgreSQL;DB_CLOSE_DELAY=-1";
         try (Connection connection = DriverManager.getConnection(url, "sa", "");
              Statement statement = connection.createStatement()) {
             statement.execute("CREATE TABLE GIGS (gig_id INT PRIMARY KEY, client_id INT NOT NULL, "
@@ -36,7 +36,7 @@ class GigActivityDAOTest {
 
     @Test
     void reportsDatabaseReadFailures() {
-        String url = "jdbc:h2:mem:gig-activity-missing;MODE=MSSQLServer";
+        String url = "jdbc:h2:mem:gig-activity-missing;MODE=PostgreSQL";
         GigActivityDAO dao = new GigActivityDAO(() -> connect(url));
 
         RuntimeException error = assertThrows(RuntimeException.class,

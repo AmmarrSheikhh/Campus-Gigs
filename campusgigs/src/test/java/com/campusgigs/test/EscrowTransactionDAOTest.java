@@ -20,23 +20,23 @@ class EscrowTransactionDAOTest {
     @BeforeEach
     void setUp() throws Exception {
         connection = DriverManager.getConnection(
-                "jdbc:h2:mem:escrow-test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1",
+                "jdbc:h2:mem:escrow-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
                 "sa", "");
         try (Statement statement = connection.createStatement()) {
             statement.execute("DROP ALL OBJECTS");
             statement.execute("CREATE TABLE USERS (user_id INT PRIMARY KEY, token_balance DECIMAL(12,2), account_status VARCHAR(20))");
-            statement.execute("CREATE TABLE GIGS (gig_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, client_id INT, assigned_freelancer_id INT, title VARCHAR(160), description VARCHAR(MAX), budget_tokens DECIMAL(12,2), deadline TIMESTAMP, status VARCHAR(20), submission_notes VARCHAR(MAX), created_at TIMESTAMP)");
+            statement.execute("CREATE TABLE GIGS (gig_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, client_id INT, assigned_freelancer_id INT, title VARCHAR(160), description VARCHAR(4000), budget_tokens DECIMAL(12,2), deadline TIMESTAMP, status VARCHAR(20), submission_notes VARCHAR(4000), created_at TIMESTAMP)");
             statement.execute("CREATE TABLE GIG_SKILLS (gig_id INT, skill_id INT)");
             statement.execute("CREATE TABLE ESCROW_TRANSACTIONS (transaction_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, gig_id INT UNIQUE, client_id INT, freelancer_id INT, amount_tokens DECIMAL(12,2), status VARCHAR(20), created_at TIMESTAMP, updated_at TIMESTAMP)");
             statement.execute("CREATE TABLE LEDGER_ENTRIES (entry_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, gig_id INT, user_id INT, type VARCHAR(20), amount DECIMAL(12,2), balance_after DECIMAL(12,2), created_at TIMESTAMP)");
-            statement.execute("CREATE TABLE DISPUTES (dispute_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, gig_id INT, raised_by_user_id INT, reason VARCHAR(MAX), status VARCHAR(20), resolution_notes VARCHAR(MAX), resolved_by_admin_id INT, created_at TIMESTAMP, resolved_at TIMESTAMP)");
+            statement.execute("CREATE TABLE DISPUTES (dispute_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, gig_id INT, raised_by_user_id INT, reason VARCHAR(4000), status VARCHAR(20), resolution_notes VARCHAR(4000), resolved_by_admin_id INT, created_at TIMESTAMP, resolved_at TIMESTAMP)");
             statement.execute("INSERT INTO USERS (user_id, token_balance, account_status) VALUES (1, 1000.00, 'ACTIVE')");
             statement.execute("INSERT INTO USERS (user_id, token_balance, account_status) VALUES (2, 0.00, 'ACTIVE')");
         }
         escrow = new EscrowTransactionDAO(() -> {
             try {
                 return DriverManager.getConnection(
-                        "jdbc:h2:mem:escrow-test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1",
+                        "jdbc:h2:mem:escrow-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
                         "sa", "");
             } catch (SQLException ex) {
                 throw new IllegalStateException(ex);

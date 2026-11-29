@@ -33,7 +33,7 @@ public class Gig {
     @Column(length = 160, nullable = false)
     private String title;
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(columnDefinition = "TEXT")
     private String description;
 
     @Column(name = "budget_tokens", precision = 12, scale = 2, nullable = false)
@@ -46,7 +46,7 @@ public class Gig {
     @Column(length = 20, nullable = false)
     private GigStatus status = GigStatus.OPEN;
 
-    @Column(name = "submission_notes", columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "submission_notes", columnDefinition = "TEXT")
     private String submissionNotes;
 
     @Column(name = "created_at", updatable = false, nullable = false)

@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class GigWorkflowIntegrationTest {
     private static final String TEST_URL =
-            "jdbc:h2:mem:test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1";
+            "jdbc:h2:mem:test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1";
 
     private final UserDAO users = new UserDAO();
     private final GigDAO gigDAO = new GigDAO();

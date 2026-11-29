@@ -205,20 +205,31 @@ export async function openBoard(gigId){
   const {modal,close}=bigModal("board-modal");
   modal.append(el("p","feed-count","Loading board…"));
   async function render(){
-    let board;
-    try{board=await api(`/api/gigs/${gigId}/board`)}catch(e){modal.replaceChildren(close,el("p","feed-count",e.message));return}
+    let board,loadError=null;
+    try{board=await api(`/api/gigs/${gigId}/board`)}
+    catch(e){
+      // Still show the To do / Doing / Done layout; explain why it can't be used yet.
+      loadError=e.message;
+      board={gigTitle:"Project board",gigStatus:"",editable:false,currentUserId:0,cards:[]};
+    }
     const head=el("div","board-head");
     const titles=el("div");titles.append(el("p","board-kicker","PROJECT BOARD"),el("h2","",board.gigTitle));
-    head.append(titles,el("span","status "+board.gigStatus,statusLabel(board.gigStatus)));
+    head.append(titles);
+    if(board.gigStatus)head.append(el("span","status "+board.gigStatus,statusLabel(board.gigStatus)));
     const nodes=[close,head];
-    if(board.editable){
+    if(loadError){
+      const notice=el("div","board-notice");notice.setAttribute("role","alert");
+      notice.append(el("strong","","The board couldn't load. "),document.createTextNode(loadError));
+      const retry=el("button","small-button","Try again");retry.type="button";retry.onclick=render;notice.append(retry);
+      nodes.push(notice);
+    }else if(board.editable){
       const add=el("form","board-add");
       const input=el("input");input.placeholder="Add a task for this project…";input.maxLength=200;input.setAttribute("aria-label","New task");
       const btn=el("button","feed-action","Add task");btn.type="submit";
       add.append(input,btn);
       add.onsubmit=async e=>{e.preventDefault();const t=input.value.trim();if(!t)return;btn.disabled=true;try{await api(`/api/gigs/${gigId}/board/cards`,{method:"POST",body:JSON.stringify({title:t})});await render()}catch(err){toast(err.message);btn.disabled=false}};
       nodes.push(add,el("p","board-hint","Drag cards between columns or use the arrows. Only the person who added a card can remove it."));
-    }else nodes.push(el("p","board-hint","This board is read-only because the project is "+statusLabel(board.gigStatus).toLowerCase()+"."));
+    }else nodes.push(el("p","board-hint","This board is read-only because the project is "+(statusLabel(board.gigStatus).toLowerCase()||"not active")+"."));
     const cols=el("div","board-columns");
     COLUMNS.forEach(([key,label],ci)=>{
       const col=el("section","board-col");col.dataset.status=key;

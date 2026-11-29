@@ -22,13 +22,13 @@ public final class NotificationDAO implements NotificationRepository {
             FROM NOTIFICATIONS
             WHERE user_id = ?
             ORDER BY created_at DESC, notification_id DESC
-            OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY
+            LIMIT ?
             """;
     private static final String UNREAD = """
-            SELECT COUNT(*) FROM NOTIFICATIONS WHERE user_id = ? AND is_read = 0
+            SELECT COUNT(*) FROM NOTIFICATIONS WHERE user_id = ? AND is_read = FALSE
             """;
     private static final String MARK_READ = """
-            UPDATE NOTIFICATIONS SET is_read = 1 WHERE user_id = ? AND is_read = 0
+            UPDATE NOTIFICATIONS SET is_read = TRUE WHERE user_id = ? AND is_read = FALSE
             """;
 
     private final Supplier<Connection> connections;

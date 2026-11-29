@@ -1,6 +1,6 @@
 # Campus Gigs
 
-Campus Gigs is a student freelance marketplace with a Java 17/Javalin REST backend, Hibernate, JDBC financial transactions, Microsoft SQL Server, and an HTML/CSS/JavaScript web frontend.
+Campus Gigs is a student freelance marketplace with a Java 17/Javalin REST backend, Hibernate, JDBC financial transactions, PostgreSQL, and an HTML/CSS/JavaScript web frontend.
 
 ## Current implementation status
 
@@ -12,20 +12,20 @@ Campus Gigs is a student freelance marketplace with a Java 17/Javalin REST backe
 - Freelancer profile and skill management
 - Administrator user listing and status management
 - Javalin REST controllers and session-based authentication
-- MSSQL schema for users, profiles, skills, gigs, applications, escrow, ledger, and disputes
+- PostgreSQL schema for users, profiles, skills, gigs, applications, escrow, ledger, and disputes
 - Gig and application persistence, filtering, pagination, hiring, submission, and approval workflows
 - BigDecimal token and escrow values
 - Atomic JDBC escrow lock, refund, release, and dispute freeze operations
 - Append-only ledger read APIs
 - Release, refund, and split dispute resolution strategies
 - Binary activity snapshot export and restore
-- H2 MSSQL-mode test database support
+- H2 PostgreSQL-mode test database support
 - Maven wrapper, executable JAR, JaCoCo coverage reporting, CI workflow, and GitHub release workflow
 
 ### Remaining work
 
 - Complete gig JavaScript and three.js frontend
-- Full real-SQL-Server end-to-end demonstration
+- Full real-PostgreSQL end-to-end demonstration
 - GitHub branch protection and final pull-request workflow
 - GitHub Release attachment and presentation diagrams
 
@@ -34,8 +34,8 @@ Campus Gigs is a student freelance marketplace with a Java 17/Javalin REST backe
 - Java 17
 - Javalin 6
 - Hibernate ORM 6
-- Microsoft JDBC Driver
-- Microsoft SQL Server
+- PostgreSQL JDBC Driver
+- PostgreSQL 13+
 - H2 for local unit testing
 - JUnit 5 and Mockito
 - JaCoCo
@@ -61,52 +61,40 @@ src/main/resources/public/
   js/
   vendor/
 sql/
-  schema-mssql.sql
+  schema-postgres.sql
+  seed-5000-gigs.sql
+  migrations/
 .github/workflows/ci.yml
 ```
 
-## SQL Server setup
+## PostgreSQL setup
 
-1. Install SQL Server Express or Developer Edition and SQL Server Management Studio.
-2. Enable TCP/IP in SQL Server Configuration Manager.
-3. Set the SQL Server instance to use TCP port `1433`.
-4. Enable mixed-mode authentication.
-5. Create the `CampusGigs` database.
-6. Create a login named `campusgigs`.
-7. Add `campusgigs` as a database user with the `db_owner` role on `CampusGigs`.
-8. Run [sql/schema-mssql.sql](sql/schema-mssql.sql).
-
-Example SQL login setup:
+1. Install PostgreSQL 13 or newer (or use a hosted PostgreSQL database).
+2. Create a login role and the database:
 
 ```sql
-IF DB_ID(N'CampusGigs') IS NULL
-    CREATE DATABASE [CampusGigs];
-GO
-
-IF NOT EXISTS (SELECT 1 FROM sys.sql_logins WHERE name = N'campusgigs')
-    CREATE LOGIN [campusgigs] WITH
-        PASSWORD = N'ChangeMe!123',
-        CHECK_POLICY = OFF,
-        CHECK_EXPIRATION = OFF;
-GO
-
-USE [CampusGigs];
-
-IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = N'campusgigs')
-    CREATE USER [campusgigs] FOR LOGIN [campusgigs];
-
-EXEC sp_addrolemember N'db_owner', N'campusgigs';
-GO
+CREATE ROLE campusgigs WITH LOGIN PASSWORD 'ChangeMe!123';
+CREATE DATABASE campusgigs OWNER campusgigs;
 ```
+
+3. Load the schema while connected to that database:
+
+```bash
+psql -h localhost -U campusgigs -d campusgigs -f sql/schema-postgres.sql
+```
+
+For an existing database created before these features, run the files in `sql/migrations/` instead.
+On PostgreSQL the app also creates the support tables (password reset tokens, portfolio, reviews,
+notifications, hire requests, task board) automatically at startup if they are missing.
 
 Do not expose real database passwords in source files or commit them to Git.
 
 ## Environment configuration
 
-Set these variables before running against SQL Server:
+Set these variables before running against PostgreSQL:
 
 ```bat
-set CAMPUS_GIGS_DB_URL=jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true
+set CAMPUS_GIGS_DB_URL=jdbc:postgresql://localhost:5432/campusgigs
 set CAMPUS_GIGS_DB_USER=campusgigs
 set CAMPUS_GIGS_DB_PASSWORD=ChangeMe!123
 ```
@@ -114,15 +102,22 @@ set CAMPUS_GIGS_DB_PASSWORD=ChangeMe!123
 PowerShell:
 
 ```powershell
-$env:CAMPUS_GIGS_DB_URL="jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true"
+$env:CAMPUS_GIGS_DB_URL="jdbc:postgresql://localhost:5432/campusgigs"
 $env:CAMPUS_GIGS_DB_USER="campusgigs"
 $env:CAMPUS_GIGS_DB_PASSWORD="ChangeMe!123"
 ```
 
-Windows-integrated authentication can be used during local development:
+Hosted databases usually need SSL, e.g. `jdbc:postgresql://<host>:5432/<db>?sslmode=require`.
 
-```text
-jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;integratedSecurity=true;encrypt=true;trustServerCertificate=true
+The HTTP port comes from `PORT` (default `7070`).
+
+## Docker
+
+The [Dockerfile](Dockerfile) builds `target/campus-gigs.jar` and runs it:
+
+```bash
+docker build -t campus-gigs .
+docker run -p 7070:7070   -e CAMPUS_GIGS_DB_URL=jdbc:postgresql://host.docker.internal:5432/campusgigs   -e CAMPUS_GIGS_DB_USER=campusgigs -e CAMPUS_GIGS_DB_PASSWORD=... campus-gigs
 ```
 
 ## Build and test
@@ -156,7 +151,7 @@ To enable the repository pre-commit check in this clone, run `git config core.ho
 
 ## Run the application
 
-On Windows, double-click `run-campus-gigs.cmd` in File Explorer to build and start the latest app. It uses the database environment variables above, or prompts for the SQL Server password without displaying it. Once the app responds successfully, the launcher opens the default browser. The same launcher is available in VS Code through **Terminal > Run Task > Run Campus Gigs**.
+On Windows, double-click `run-campus-gigs.cmd` in File Explorer to build and start the latest app. It uses the database environment variables above, or prompts for the PostgreSQL password without displaying it. Once the app responds successfully, the launcher opens the default browser. The same launcher is available in VS Code through **Terminal > Run Task > Run Campus Gigs**.
 
 If port `7070` is already in use, stop the existing app with **Ctrl+C** in its terminal and run the launcher again.
 
@@ -259,20 +254,20 @@ The CI workflow includes:
 - Push and pull-request test runs
 - Workflow dispatch support
 - JUnit test report output
-- A manual MSSQL integration job using the SQL Server 2022 container
+- A manual PostgreSQL integration job using the `postgres:16` container
 
-The normal test suite uses H2 in MSSQL Server compatibility mode.
+The normal test suite uses H2 in PostgreSQL compatibility mode.
 
-The SQL Server performance fixture is in `sql/seed-5000-gigs.sql`. Run it only against a disposable database: the seeded gigs are open browse fixtures and intentionally have no escrow records.
+The PostgreSQL performance fixture is in `sql/seed-5000-gigs.sql`. Run it only against a disposable database: the seeded gigs are open browse fixtures and intentionally have no escrow records.
 
-## Real SQL Server verification
+## Real PostgreSQL verification
 
 Before presentation, verify:
 
-1. TCP/IP is enabled on port `1433`.
-2. `sql/schema-mssql.sql` loads successfully.
+1. PostgreSQL accepts connections on port `5432`.
+2. `sql/schema-postgres.sql` loads successfully.
 3. All expected tables exist.
-4. The application starts with SQL Server as its active database.
+4. The application starts with PostgreSQL as its active database.
 5. Registration, login, profile, ledger, dispute, snapshot, and financial flows complete successfully.
 6. Forced transaction failures leave balances unchanged.
 

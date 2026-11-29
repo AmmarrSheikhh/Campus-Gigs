@@ -5,14 +5,14 @@ import java.sql.*;
 
 public final class JDBCConnectionManager {
 
+    /** Local PostgreSQL default; override with CAMPUS_GIGS_DB_URL. */
+    public static final String DEFAULT_URL = "jdbc:postgresql://localhost:5432/campusgigs";
+
     private JDBCConnectionManager() {}
 
     public static Connection getConnection() throws SQLException {
 
-        String url = System.getenv().getOrDefault(
-                "CAMPUS_GIGS_DB_URL",
-                "jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true"
-        );
+        String url = System.getenv().getOrDefault("CAMPUS_GIGS_DB_URL", DEFAULT_URL);
 
         String user = System.getenv().getOrDefault(
                 "CAMPUS_GIGS_DB_USER", "campusgigs"

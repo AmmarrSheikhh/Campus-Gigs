@@ -28,7 +28,7 @@ public class GigApplication {
     @Column(name = "freelancer_id", insertable = false, updatable = false)
     private int freelancerId;
 
-    @Column(name = "cover_note", columnDefinition = "NVARCHAR(MAX)", nullable = false)
+    @Column(name = "cover_note", columnDefinition = "TEXT", nullable = false)
     private String coverNote;
 
     @Column(name = "bid_tokens", precision = 12, scale = 2)

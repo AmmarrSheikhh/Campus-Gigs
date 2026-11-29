@@ -1,0 +1,17 @@
+target/
+.git/
+.github/
+.githooks/
+.mvn/
+.copilot-azure/
+.vscode/
+.idea/
+mvnw
+mvnw.cmd
+run-campus-gigs.*
+dependency-reduced-pom.xml
+*.log
+*.dumpstream
+hs_err_pid*.log
+.env
+.env.*

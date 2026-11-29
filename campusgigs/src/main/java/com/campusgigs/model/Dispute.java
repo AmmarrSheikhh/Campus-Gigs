@@ -13,11 +13,11 @@ public class Dispute {
     private int gigId;
     @Column(name = "raised_by_user_id", nullable = false)
     private int raisedBy;
-    @Column(columnDefinition = "NVARCHAR(MAX)", nullable = false)
+    @Column(columnDefinition = "TEXT", nullable = false)
     private String reason;
     @Column(length = 20, nullable = false)
     private String status = "OPEN";
-    @Column(name = "resolution_notes", columnDefinition = "NVARCHAR(MAX)")
+    @Column(name = "resolution_notes", columnDefinition = "TEXT")
     private String resolutionNotes;
     @Column(name = "resolved_by_admin_id")
     private Integer resolvedBy;

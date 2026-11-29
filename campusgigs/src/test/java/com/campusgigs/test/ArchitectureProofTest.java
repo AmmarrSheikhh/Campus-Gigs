@@ -65,7 +65,7 @@ class ArchitectureProofTest {
     @Test
     void orphanGigApplicationInsertIsRejected() throws SQLException {
         try (Connection connection = DriverManager.getConnection(
-                "jdbc:h2:mem:orphan-proof;MODE=MSSQLServer;DB_CLOSE_DELAY=-1", "sa", "");
+                "jdbc:h2:mem:orphan-proof;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "sa", "");
              Statement statement = connection.createStatement()) {
             statement.execute("CREATE TABLE GIGS (gig_id INT PRIMARY KEY)");
             statement.execute("CREATE TABLE GIG_APPLICATIONS (" +

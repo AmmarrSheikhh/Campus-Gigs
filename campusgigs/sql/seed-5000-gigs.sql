@@ -1,33 +1,27 @@
 -- Disposable browse-performance data only. Do not use these gigs for escrow workflows.
-SET NOCOUNT ON;
-
-DECLARE @client_id INT;
-SELECT TOP (1) @client_id = user_id
-FROM USERS
-WHERE role = 'CLIENT' AND account_status = 'ACTIVE'
-ORDER BY user_id;
-
-IF @client_id IS NULL
+-- PostgreSQL: psql -d campusgigs -f sql/seed-5000-gigs.sql
+DO $$
+DECLARE
+    v_client_id INT;
 BEGIN
-    THROW 50001, 'Create an active client before loading performance data.', 1;
-END;
+    SELECT user_id INTO v_client_id
+    FROM USERS
+    WHERE role = 'CLIENT' AND account_status = 'ACTIVE'
+    ORDER BY user_id
+    LIMIT 1;
 
-;WITH numbers AS (
-    SELECT TOP (5000)
-        ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n
-    FROM sys.all_objects AS first_source
-    CROSS JOIN sys.all_objects AS second_source
-)
-INSERT INTO GIGS (
-    client_id, title, description, budget_tokens, deadline, status, created_at
-)
-SELECT
-    @client_id,
-    CONCAT(N'Performance fixture ', n),
-    N'Disposable data for testing paginated open-gig browsing.',
-    CAST(25 + (n % 975) AS DECIMAL(12,2)),
-    DATEADD(day, 1 + (n % 365), SYSUTCDATETIME()),
-    'OPEN',
-    SYSUTCDATETIME()
-FROM numbers;
-GO
+    IF v_client_id IS NULL THEN
+        RAISE EXCEPTION 'Create an active client before loading performance data.';
+    END IF;
+
+    INSERT INTO GIGS (client_id, title, description, budget_tokens, deadline, status, created_at)
+    SELECT
+        v_client_id,
+        'Performance fixture ' || n,
+        'Disposable data for testing paginated open-gig browsing.',
+        CAST(25 + (n % 975) AS DECIMAL(12,2)),
+        (NOW() AT TIME ZONE 'UTC') + make_interval(days => 1 + (n % 365)),
+        'OPEN',
+        NOW() AT TIME ZONE 'UTC'
+    FROM generate_series(1, 5000) AS n;
+END $$;

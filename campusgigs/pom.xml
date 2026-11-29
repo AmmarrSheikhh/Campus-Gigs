@@ -37,9 +37,9 @@
             <version>6.6.5.Final</version>
         </dependency>
         <dependency>
-            <groupId>com.microsoft.sqlserver</groupId>
-            <artifactId>mssql-jdbc</artifactId>
-            <version>12.8.1.jre11</version>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.4</version>
         </dependency>
         <dependency>
             <groupId>org.eclipse.angus</groupId>
@@ -165,7 +165,7 @@
             <id>test-h2</id>
             <activation><activeByDefault>true</activeByDefault></activation>
             <properties>
-                <campus.db.url>jdbc:h2:mem:test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1</campus.db.url>
+                <campus.db.url>jdbc:h2:mem:test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1</campus.db.url>
             </properties>
             <build>
                 <plugins>
@@ -183,9 +183,9 @@
             </build>
         </profile>
         <profile>
-            <id>mssql</id>
+            <id>postgres</id>
             <properties>
-                <campus.db.url>jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true</campus.db.url>
+                <campus.db.url>jdbc:postgresql://localhost:5432/campusgigs</campus.db.url>
             </properties>
         </profile>
     </profiles>

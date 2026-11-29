@@ -8,11 +8,12 @@
     <session-factory>
 
         <property name="hibernate.connection.driver_class">
-            com.microsoft.sqlserver.jdbc.SQLServerDriver
+            org.postgresql.Driver
         </property>
 
+        <!-- Overridden at runtime by CAMPUS_GIGS_DB_URL / _USER / _PASSWORD (see HibernateUtil) -->
         <property name="hibernate.connection.url">
-            jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true
+            jdbc:postgresql://localhost:5432/campusgigs
         </property>
 
         <property name="hibernate.connection.username">
@@ -22,9 +23,7 @@
         <property name="hibernate.connection.password">
         </property>
 
-        <property name="hibernate.dialect">
-            org.hibernate.dialect.SQLServerDialect
-        </property>
+        <!-- Dialect is auto-detected from the JDBC connection (PostgreSQL; H2 in tests). -->
 
         <property name="hibernate.show_sql">true</property>
         <property name="hibernate.format_sql">true</property>

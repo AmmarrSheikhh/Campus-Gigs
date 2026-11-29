@@ -513,6 +513,11 @@ body[data-role="client"] .board-kicker { color:#b64a36; }
 .board-add input { flex:1;min-width:0;height:44px;padding:0 14px;border:1px solid var(--feed-border);border-radius:10px;background:var(--feed-input);color:var(--feed-text);font:500 .98rem "Manrope",sans-serif; }
 .board-add input:focus { outline:none;border-color:var(--role-accent);box-shadow:0 0 0 3px var(--fx-accent-soft); }
 .board-hint { margin:4px 0 16px;color:var(--feed-muted);font-size:.9rem;line-height:1.5; }
+.board-notice {
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px;padding:12px 14px;border-radius:10px;
+  border:1px solid rgba(229,72,77,.45);background:rgba(229,72,77,.1);color:var(--feed-text);line-height:1.5;
+}
+.board-notice .small-button { margin-left:auto;height:34px; }
 .board-columns { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px; }
 .board-col { display:flex;flex-direction:column;min-height:260px;padding:12px;border:1px solid var(--feed-border);border-radius:14px;background:var(--feed-chip);transition:border-color .2s,background .2s; }
 .board-col.drop { border-color:var(--role-accent);background:var(--fx-accent-faint); }

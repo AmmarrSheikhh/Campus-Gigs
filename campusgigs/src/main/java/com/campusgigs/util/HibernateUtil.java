@@ -21,7 +21,7 @@ public final class HibernateUtil {
             if ("true".equalsIgnoreCase(testUrl)) {
                 config.setProperty("hibernate.connection.driver_class", "org.h2.Driver");
                 config.setProperty("hibernate.connection.url",
-                        "jdbc:h2:mem:test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1");
+                        "jdbc:h2:mem:test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1");
                 config.setProperty("hibernate.connection.username", "sa");
                 config.setProperty("hibernate.connection.password", "");
                 config.setProperty("hibernate.dialect", "org.hibernate.dialect.H2Dialect");
@@ -31,7 +31,7 @@ public final class HibernateUtil {
 
             config.setProperty("hibernate.connection.url",
                     System.getenv().getOrDefault("CAMPUS_GIGS_DB_URL",
-                            "jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true"));
+                            JDBCConnectionManager.DEFAULT_URL));
 
             config.setProperty(
                     "hibernate.connection.username",

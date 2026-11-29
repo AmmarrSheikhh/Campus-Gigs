@@ -11,7 +11,7 @@ import java.util.*;
 @PrimaryKeyJoinColumn(name = "freelancer_id")
 public class Freelancer extends User {
 
-    @Column(columnDefinition = "NVARCHAR(MAX)")
+    @Column(columnDefinition = "TEXT")
     private String bio;
 
     @Column(name = "hourly_rate", precision = 8, scale = 2)

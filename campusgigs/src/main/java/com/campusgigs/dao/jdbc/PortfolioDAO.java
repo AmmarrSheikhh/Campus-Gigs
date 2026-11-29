@@ -24,7 +24,7 @@ public final class PortfolioDAO implements PortfolioRepository {
                    completed_on, created_at
             FROM PORTFOLIO_PROJECTS
             WHERE freelancer_id = ?
-            ORDER BY completed_on DESC, project_id DESC
+            ORDER BY completed_on DESC NULLS LAST, project_id DESC
             """;
     private static final String INSERT = """
             INSERT INTO PORTFOLIO_PROJECTS
