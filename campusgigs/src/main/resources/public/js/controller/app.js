@@ -10,7 +10,9 @@ motionStyle.setProperty("--ease-transition", motion.easeTransition);
 
 const modal = document.querySelector(".auth-modal");
 const loginForm = document.querySelector("#login-form");
+const forgotForm = document.querySelector("#forgot-form");
 const signupForm = document.querySelector("#signup-form");
+const authTabs = document.querySelector(".auth-tabs");
 const heading = document.querySelector("#auth-title");
 const maximizeButton = document.querySelector(".auth-maximize");
 const demoChips = document.querySelector(".demo-chips");
@@ -209,7 +211,9 @@ function setAuthMaximized(maximized) {
 function switchTab(tab) {
   document.querySelectorAll(".auth-tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
   loginForm.hidden = tab !== "login";
+  forgotForm.hidden = true;
   signupForm.hidden = tab !== "signup";
+  authTabs.hidden = false;
   heading.textContent = tab === "login" ? "Welcome back." : "Join Campus Gigs.";
   if (tab === "login") loginForm.elements.role.value = loginForm.elements.role.value || "";
 }
@@ -220,6 +224,18 @@ document.querySelector(".auth-close")?.addEventListener("click", closeAuth);
 document.querySelector(".auth-backdrop")?.addEventListener("click", closeAuth);
 maximizeButton?.addEventListener("click", () => setAuthMaximized(!modal.classList.contains("maximized")));
 document.querySelectorAll(".auth-tabs button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+document.querySelector("#forgot-password")?.addEventListener("click", () => {
+  forgotForm.elements.email.value = loginForm.elements.email.value;
+  loginForm.hidden = true;
+  signupForm.hidden = true;
+  forgotForm.hidden = false;
+  authTabs.hidden = true;
+  heading.textContent = "Reset your password.";
+  forgotForm.querySelector("[data-error]").textContent = "";
+  forgotForm.querySelector("[data-success]").textContent = "";
+  forgotForm.elements.email.focus();
+});
+document.querySelector("[data-back-to-login]")?.addEventListener("click", () => switchTab("login"));
 
 const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 function setFieldError(input, message) {
@@ -254,6 +270,32 @@ loginForm.addEventListener("submit", async event => {
     loginForm.classList.remove("shake");
     void loginForm.offsetWidth;
     loginForm.classList.add("shake");
+  }
+});
+
+forgotForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const email = forgotForm.elements.email.value.trim();
+  const error = forgotForm.querySelector("[data-error]");
+  const success = forgotForm.querySelector("[data-success]");
+  error.textContent = "";
+  success.textContent = "";
+  if (!validEmail(email)) {
+    error.textContent = "Enter a valid email address";
+    return;
+  }
+  const submit = forgotForm.querySelector(".auth-submit");
+  submit.disabled = true;
+  try {
+    const result = await api("/api/password-reset/request", {
+      method: "POST",
+      body: JSON.stringify({ email })
+    });
+    success.textContent = result.message;
+  } catch (ex) {
+    error.textContent = ex.message;
+  } finally {
+    submit.disabled = false;
   }
 });
 
@@ -308,8 +350,6 @@ document.querySelector(".password-eye")?.addEventListener("click", event => {
 
 if (new URLSearchParams(location.search).has("demo")) demoChips.hidden = false;
 const demos = {
-  CLIENT:["client@campusgigs.local","Client@123"],
-  FREELANCER:["freelancer@campusgigs.local","Freelancer@123"],
   ADMINISTRATOR:["admin@campusgigs.local","Admin@123"]
 };
 document.querySelectorAll("[data-demo]").forEach(b => b.addEventListener("click", () => {

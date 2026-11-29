@@ -12,7 +12,9 @@ public final class AuthGuard {
             if (!ctx.path().startsWith("/api/")) return;
             if ("POST".equals(ctx.method().name())
                     && ("/api/register".equals(ctx.path()) || "/api/login".equals(ctx.path())
-                    || "/api/logout".equals(ctx.path()))) {
+                    || "/api/logout".equals(ctx.path())
+                    || "/api/password-reset/request".equals(ctx.path())
+                    || "/api/password-reset/confirm".equals(ctx.path()))) {
                 return;
             }
 

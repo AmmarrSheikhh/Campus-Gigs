@@ -2,9 +2,6 @@ package com.campusgigs;
 
 import com.campusgigs.dao.UserRepository;
 import com.campusgigs.model.Administrator;
-import com.campusgigs.model.User;
-import com.campusgigs.model.Client;
-import com.campusgigs.model.Freelancer;
 import com.campusgigs.util.PasswordEncoder;
 
 public final class DataSeeder {
@@ -23,17 +20,4 @@ public final class DataSeeder {
         }
     }
 
-    public void seedClient(String name, String email, String password,
-                           String department, String campusBlock) {
-        if (users.findByEmail(email) == null) {
-            users.save(new Client(name, email, passwordEncoder.hash(password),
-                    department, campusBlock));
-        }
-    }
-
-    public void seedFreelancer(String name, String email, String password) {
-        if (users.findByEmail(email) == null) {
-            users.save(new Freelancer(name, email, passwordEncoder.hash(password)));
-        }
-    }
 }

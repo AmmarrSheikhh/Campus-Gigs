@@ -4,11 +4,17 @@ import com.campusgigs.controller.dto.AuthDtos.*;
 import com.campusgigs.dao.UserRepository;
 import com.campusgigs.model.User;
 import com.campusgigs.service.AuthService;
+import com.campusgigs.service.PasswordResetMailer;
 import io.javalin.Javalin;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class AuthController {
-    public AuthController(Javalin app, AuthService auth, UserRepository users) {
+    private static final Logger LOGGER = LoggerFactory.getLogger(AuthController.class);
+
+    public AuthController(Javalin app, AuthService auth, UserRepository users,
+                         PasswordResetMailer resetMailer) {
         app.post("/api/register", ctx -> {
             try {
                 RegisterRequest req = ctx.bodyAsClass(RegisterRequest.class);
@@ -37,6 +43,39 @@ public final class AuthController {
                 ctx.sessionAttribute("role", user.roleCode());
                 ctx.json(Map.of("userId", user.getUserId(), "role", user.roleCode(),
                         "dashboard", user.dashboardRoute()));
+            } catch (RuntimeException ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
+        app.post("/api/password-reset/request", ctx -> {
+            try {
+                PasswordResetRequest req = ctx.bodyAsClass(PasswordResetRequest.class);
+                if (req == null) throw new IllegalArgumentException("Request body is required");
+                if (!resetMailer.isConfigured()) {
+                    ctx.status(503).json(Map.of(
+                            "error", "Password reset email is not configured. Configure SMTP first."));
+                    return;
+                }
+                auth.requestPasswordReset(req.email()).ifPresent(link -> {
+                    try {
+                        resetMailer.sendResetLink(link.email(), link.token());
+                    } catch (RuntimeException ex) {
+                        LOGGER.error("Unable to deliver password reset email", ex);
+                    }
+                });
+                ctx.status(202).json(Map.of("message",
+                        "If an active account matches that email, reset instructions will be sent."));
+            } catch (RuntimeException ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
+        app.post("/api/password-reset/confirm", ctx -> {
+            try {
+                PasswordResetConfirmRequest req =
+                        ctx.bodyAsClass(PasswordResetConfirmRequest.class);
+                if (req == null) throw new IllegalArgumentException("Request body is required");
+                auth.completePasswordReset(req.token(), req.password());
+                ctx.status(204);
             } catch (RuntimeException ex) {
                 ErrorMapper.handle(ctx, ex);
             }

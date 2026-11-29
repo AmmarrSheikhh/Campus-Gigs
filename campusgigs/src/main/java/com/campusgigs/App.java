@@ -5,6 +5,7 @@ import com.campusgigs.dao.hibernate.ApplicationDAO;
 import com.campusgigs.dao.hibernate.GigDAO;
 import com.campusgigs.dao.hibernate.SkillDAO;
 import com.campusgigs.dao.hibernate.UserDAO;
+import com.campusgigs.dao.jdbc.PasswordResetTokenDAO;
 import com.campusgigs.service.AdminService;
 import com.campusgigs.service.AuthService;
 import com.campusgigs.service.ProfileService;
@@ -22,6 +23,7 @@ import com.campusgigs.service.dispute.ResolutionStrategyRegistry;
 import com.campusgigs.util.HibernateUtil;
 import com.campusgigs.util.JDBCConnectionManager;
 import com.campusgigs.util.PasswordHasher;
+import com.campusgigs.util.SmtpPasswordResetMailer;
 import com.campusgigs.util.SnapshotSerializer;
 import io.javalin.Javalin;
 
@@ -34,11 +36,7 @@ public final class App {
         DataSeeder seeder = new DataSeeder(users, passwords);
         seeder.seedAdmin("Campus Gigs Admin", "admin@campusgigs.local",
                 "Admin@123", "ADMIN-001");
-        seeder.seedClient("Demo Client", "client@campusgigs.local",
-                "Client@123", "Computer Science", "A");
-        seeder.seedFreelancer("Demo Freelancer", "freelancer@campusgigs.local",
-                "Freelancer@123");
-        AuthService auth = new AuthService(users, passwords);
+        AuthService auth = new AuthService(users, passwords, new PasswordResetTokenDAO());
         ProfileService profiles = new ProfileService(users, skills);
         AdminService admin = new AdminService(users);
         LedgerDAO ledger = new LedgerDAO();
@@ -65,7 +63,7 @@ public final class App {
         app.get("/admin", ctx -> ctx.redirect("/admin.html"));
 
         AuthGuard.register(app, users);
-        new AuthController(app, auth, users);
+        new AuthController(app, auth, users, SmtpPasswordResetMailer.fromEnvironment());
         new ProfileController(app, profiles);
         new AdminController(app, admin, activity);
         new EscrowController(app, ledgerService);
