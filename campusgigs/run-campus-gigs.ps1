@@ -1,11 +1,24 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
+$appUrl = 'http://localhost:7070'
 
 $listener = Get-NetTCPConnection -LocalPort 7070 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($listener) {
     $process = Get-Process -Id $listener.OwningProcess -ErrorAction SilentlyContinue
     $processName = if ($process) { $process.ProcessName } else { 'unknown process' }
-    Write-Error "Port 7070 is already in use by PID $($listener.OwningProcess) ($processName). Stop the existing app with Ctrl+C, then run this launcher again."
+    try {
+        $response = Invoke-WebRequest -Uri $appUrl -UseBasicParsing -TimeoutSec 3
+        if ($response.StatusCode -eq 200) {
+            Write-Host "Campus Gigs is already running (PID $($listener.OwningProcess)). Opening $appUrl"
+            Start-Process $appUrl
+            exit 0
+        }
+        $listenerError = "HTTP $($response.StatusCode)"
+    }
+    catch {
+        $listenerError = $_.Exception.Message
+    }
+    Write-Error "Port 7070 is occupied by PID $($listener.OwningProcess) ($processName), but the app is not healthy ($listenerError). Stop the old app with Ctrl+C in its terminal, then run this launcher again."
     exit 1
 }
 
@@ -33,6 +46,41 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-Write-Host 'Starting Campus Gigs at http://localhost:7070'
-& java -jar .\target\campus-gigs.jar
-exit $LASTEXITCODE
+Write-Host "Starting Campus Gigs at $appUrl"
+$jarPath = Join-Path $PSScriptRoot 'target\campus-gigs.jar'
+$javaArguments = '-jar "' + $jarPath + '"'
+$javaProcess = Start-Process -FilePath 'java' -ArgumentList $javaArguments -WorkingDirectory $PSScriptRoot -NoNewWindow -PassThru
+$startupDeadline = (Get-Date).AddSeconds(45)
+$lastCheck = 'The server did not respond yet.'
+$ready = $false
+
+while ((Get-Date) -lt $startupDeadline) {
+    $javaProcess.Refresh()
+    if ($javaProcess.HasExited) {
+        Write-Error "Campus Gigs exited during startup (code $($javaProcess.ExitCode)). Check the SQL Server login and startup output above."
+        exit $javaProcess.ExitCode
+    }
+
+    try {
+        $response = Invoke-WebRequest -Uri $appUrl -UseBasicParsing -TimeoutSec 2
+        if ($response.StatusCode -eq 200) {
+            $ready = $true
+            break
+        }
+        $lastCheck = "HTTP $($response.StatusCode)"
+    }
+    catch {
+        $lastCheck = $_.Exception.Message
+    }
+    Start-Sleep -Seconds 1
+}
+
+if (-not $ready) {
+    Write-Error "Campus Gigs did not become ready within 45 seconds. Last check: $lastCheck"
+    exit 1
+}
+
+Write-Host "Campus Gigs is ready. Opening $appUrl"
+Start-Process $appUrl
+$javaProcess.WaitForExit()
+exit $javaProcess.ExitCode
