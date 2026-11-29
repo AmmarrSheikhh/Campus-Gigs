@@ -9,6 +9,41 @@
 </head>
 <body data-role="landing">
   <a class="skip-link" href="#main">Skip to content</a>
+  <div class="experience-cover" id="experience-cover" role="dialog" aria-modal="true" aria-labelledby="start-title">
+    <div class="cover-loader" role="status" aria-live="polite">
+      <span>LOADING</span><strong data-loader-value>0%</strong>
+      <i><b data-loader-bar></b></i>
+    </div>
+    <div class="cube-stage" aria-hidden="true">
+      <div class="intro-cube">
+        <i class="cube-face cube-front"></i><i class="cube-face cube-back"></i>
+        <i class="cube-face cube-left"></i><i class="cube-face cube-right"></i>
+        <i class="cube-face cube-top"></i><i class="cube-face cube-bottom"></i>
+      </div>
+      <canvas class="cube-fragments"></canvas>
+      <span class="cube-shockwave"></span>
+      <span class="cube-flash"></span>
+    </div>
+    <section class="start-screen" aria-hidden="true">
+      <a class="start-brand" href="#intro" aria-label="Campus Gigs home">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        CAMPUS GIGS
+      </a>
+      <div class="start-copy">
+        <p class="eyebrow"><span></span> THE STUDENT WORK NETWORK</p>
+        <h1 id="start-title">CAMPUS<br><em>GIGS.</em></h1>
+        <p>Real campus projects. Trusted people.<br>Work that moves everyone forward.</p>
+        <button class="start-button" type="button">START <span aria-hidden="true">↗</span></button>
+      </div>
+      <div class="start-highlights" aria-label="Campus Gigs highlights">
+        <a href="#escrow" data-start-target="#escrow">01 / ESCROW-PROTECTED PAYMENTS</a>
+        <a href="#role-story" data-start-target="#role-story">02 / FREELANCER · CLIENT · ADMIN</a>
+        <a href="#features" data-start-target="#features">03 / SKILLS TO DISPUTE RESOLUTION</a>
+      </div>
+      <p class="start-status">LOADING 100% <span>·</span> READY</p>
+    </section>
+    <button class="skip-intro" type="button">Skip intro</button>
+  </div>
   <div class="grain" aria-hidden="true"></div>
   <div class="scroll-progress" aria-hidden="true"><span></span></div>
 
@@ -20,7 +55,7 @@
     <nav class="desktop-nav" aria-label="Main navigation">
       <a href="#intro" class="active">Intro</a>
       <a href="#about">About</a>
-      <a href="#roles">Roles</a>
+      <a href="#role-story">Roles</a>
       <a href="#how">How to use</a>
     </nav>
     <div class="header-actions">
@@ -32,7 +67,7 @@
   </header>
 
   <div class="mobile-menu" aria-hidden="true">
-    <a href="#intro">Intro</a><a href="#about">About</a><a href="#roles">Roles</a>
+    <a href="#intro">Intro</a><a href="#about">About</a><a href="#role-story">Roles</a>
     <a href="#how">How to use</a><button type="button" data-auth="login">Login</button>
   </div>
 
@@ -53,6 +88,7 @@
       <div class="role-grid" id="roles">
         <article class="role-card freelancer" data-role-card="freelancer" tabindex="0">
           <div class="card-index">01</div>
+          <div class="role-art role-art--alternate" aria-hidden="true"></div>
           <div class="role-art" aria-hidden="true">
             <div class="pixel-person"><i></i></div>
           </div>
@@ -65,6 +101,7 @@
 
         <article class="role-card client" data-role-card="client" tabindex="0">
           <div class="card-index">02</div>
+          <div class="role-art role-art--alternate" aria-hidden="true"></div>
           <div class="role-art" aria-hidden="true">
             <div class="editorial-figure"></div>
           </div>
@@ -77,6 +114,7 @@
 
         <article class="role-card admin" data-role-card="admin" tabindex="0">
           <div class="card-index">03</div>
+          <div class="role-art role-art--alternate" aria-hidden="true"></div>
           <div class="role-art" aria-hidden="true">
             <div class="control-grid"></div>
           </div>
@@ -115,8 +153,10 @@
     </section>
 
     <section class="role-story section" id="role-story" data-section="roles">
-      <div class="section-label"><span>02</span><p>EVERY ROLE, ONE MARKETPLACE</p></div>
-      <div class="story-strip">
+      <div class="story-pin">
+        <div class="section-label"><span>02</span><p>EVERY ROLE, ONE MARKETPLACE</p></div>
+        <div class="story-viewport">
+          <div class="story-strip">
         <article>
           <p class="story-number">01 / FREELANCER</p>
           <h2>Find the work.<br><em>Show your craft.</em></h2>
@@ -132,6 +172,8 @@
           <h2>Keep the system.<br><em>Fair and balanced.</em></h2>
           <ul><li>Manage accounts</li><li>Audit the ledger</li><li>Resolve disputes</li><li>Verify token conservation</li></ul>
         </article>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -152,7 +194,7 @@
       </div>
     </section>
 
-    <section class="features section" data-section="features">
+    <section class="features section" id="features" data-section="features">
       <div class="section-label"><span>04</span><p>BUILT FOR TRUST</p></div>
       <div class="feature-grid">
         <article><span>01</span><h3>Escrow protection</h3><p>Rewards stay locked until the work is approved.</p><button type="button" data-story="Escrow protection">More →</button></article>
@@ -164,7 +206,7 @@
       </div>
     </section>
 
-    <section class="escrow section" data-section="escrow">
+    <section class="escrow section" id="escrow" data-section="escrow">
       <div class="escrow-copy">
         <p class="eyebrow">ESCROW EXPLAINED</p>
         <h2>Money moves only<br><em>when work is done.</em></h2>
