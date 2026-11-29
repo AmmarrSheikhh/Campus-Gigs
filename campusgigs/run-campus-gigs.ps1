@@ -40,7 +40,8 @@ if ([string]::IsNullOrWhiteSpace($env:CAMPUS_GIGS_DB_PASSWORD)) {
 }
 
 Write-Host 'Building Campus Gigs...'
-& .\mvnw.cmd -q package
+# Tests are skipped here to keep startup fast; run them with: mvnw.cmd clean verify
+& .\mvnw.cmd -q -DskipTests package
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Build failed with exit code $LASTEXITCODE."
     exit $LASTEXITCODE

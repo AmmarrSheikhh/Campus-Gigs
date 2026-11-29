@@ -2,6 +2,8 @@ target/
 *.dumpstream
 .copilot-azure/
 *.log
+hs_err_pid*.log
+replay_pid*.log
 app-run.log
 .env
 .env.*
