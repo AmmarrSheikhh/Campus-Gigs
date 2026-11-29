@@ -19,7 +19,7 @@ public class Dispute {
     private String status = "OPEN";
     @Column(name = "resolution_notes", columnDefinition = "NVARCHAR(MAX)")
     private String resolutionNotes;
-    @Column(name = "resolved_by")
+    @Column(name = "resolved_by_admin_id")
     private Integer resolvedBy;
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
