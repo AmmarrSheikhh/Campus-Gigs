@@ -31,7 +31,7 @@ class AuthServiceTest {
     @Test
     void rejectsDuplicateEmailAndSuspendedLogin() {
         FakeUserRepository users = new FakeUserRepository();
-        AuthService auth = new AuthService(users, passwords);
+       AuthService auth = new AuthService(users, passwords, null);
 
         User client = auth.register("CLIENT", "Test User", "test@example.com",
                 "secret123", Map.of("department", "CS", "campusBlock", "A"));
@@ -47,7 +47,7 @@ class AuthServiceTest {
 
     @Test
     void rejectsAdminSelfRegistration() {
-        AuthService auth = new AuthService(new FakeUserRepository(), passwords);
+       AuthService auth = new AuthService(new FakeUserRepository(), passwords, null);
         assertThrows(IllegalArgumentException.class,
                 () -> auth.register("ADMINISTRATOR", "Admin", "admin@example.com",
                         "secret123", Map.of()));
@@ -55,7 +55,7 @@ class AuthServiceTest {
 
     @Test
     void rejectsInvalidNameEmailPasswordAndMissingCredentials() {
-        AuthService auth = new AuthService(new FakeUserRepository(), passwords);
+        AuthService auth = new AuthService(new FakeUserRepository(), passwords, null);
         assertThrows(IllegalArgumentException.class,
                 () -> auth.register("CLIENT", " ", "client@example.com", "secret", Map.of()));
         assertThrows(IllegalArgumentException.class,
