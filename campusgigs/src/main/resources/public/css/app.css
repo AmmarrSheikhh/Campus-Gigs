@@ -43,21 +43,21 @@ body::before { content:""; position:fixed; inset:0; z-index:-3; background:
 .menu-button span { display:block;height:1px;background:white;margin:7px 4px; }
 .mobile-menu { display:none; }
 .section { position:relative; }
-.hero { min-height:100vh; padding:120px clamp(20px,4vw,64px) 48px; display:flex; flex-direction:column; overflow:hidden; }
+.hero { min-height:100vh; padding:120px clamp(20px,4vw,64px) 48px; display:flex; flex-direction:column;align-items:center;overflow:hidden; }
 .hero-canvas { position:absolute; inset:0;width:100%;height:100%;z-index:-1;opacity:.65; }
 .hero-orbit { position:absolute;border:1px solid rgba(255,255,255,.06);border-radius:50%;pointer-events:none; }
 .orbit-one { width:55vw;height:55vw;right:-22vw;top:-20vw; }
 .orbit-two { width:32vw;height:32vw;left:-15vw;bottom:-18vw; }
-.hero-copy { position:relative; z-index:2; }
+.hero-copy { position:relative;z-index:2;width:100%;max-width:1200px;margin:0 auto;text-align:center; }
 .eyebrow { font-family:var(--mono); font-size:.82rem; letter-spacing:.12em; color:rgba(255,255,255,.82); }
 .eyebrow span { display:inline-block;width:38px;height:1px;background:var(--acid);vertical-align:middle;margin-right:10px; }
 .hero-title { margin:.3rem 0 1.2rem; font-family:var(--display); font-size:clamp(82px,11.6vw,178px); line-height:.76;
   letter-spacing:-.085em; text-transform:uppercase; }
 .hero-title>span { display:block; }
-.hero-title>span:last-child { margin-left:clamp(30px,11vw,170px); color:transparent; -webkit-text-stroke:1.5px rgba(255,255,255,.88); }
+.hero-title>span:last-child { margin-left:0;color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.88); }
 .title-dot { color:var(--acid); -webkit-text-stroke:0; }
-.hero-tagline { position:absolute; right:2%; top:55%; font-size:1rem; line-height:1.75; color:rgba(255,255,255,.78); }
-.role-grid { position:relative; z-index:3; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:auto; }
+.hero-tagline { max-width:38ch;margin:32px auto 25px;font-size:1rem;line-height:1.75;color:rgba(255,255,255,.78);text-align:center; }
+.role-grid { position:relative;z-index:3;display:grid;width:100%;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:auto; }
 .role-card { height:250px; position:relative; overflow:hidden; border:1px solid var(--line); background:rgba(14,18,24,.82);
   backdrop-filter:blur(12px); cursor:pointer; transition:transform .5s var(--ease),border-color .3s,var(--fast); }
 .role-card:hover { transform:translateY(-8px); border-color:rgba(255,255,255,.38); }
@@ -226,8 +226,8 @@ footer>a { margin-left:auto;color:white;text-decoration:none;font:.64rem var(--m
   .mobile-menu.open { visibility:visible;opacity:1; }
   .mobile-menu a,.mobile-menu button { color:white;text-decoration:none;border:0;border-bottom:1px solid var(--line);background:transparent;height:70px;font:700 34px var(--display);text-align:left;padding:0; }
   .hero { padding-top:100px; }
-  .hero-title { font-size:clamp(66px,20vw,120px); }
-  .hero-tagline { position:static;margin:40px 0 25px; }
+  .hero-title { font-size:clamp(56px,13.5vw,110px); }
+  .hero-tagline { margin:40px auto 25px; }
   .role-grid { grid-template-columns:1fr; }
   .role-card { height:190px; }
   .role-art { opacity:.5; }
@@ -248,7 +248,7 @@ footer>a { margin-left:auto;color:white;text-decoration:none;font:.64rem var(--m
   .brand { font-size:.65rem; }
   .hero { min-height:auto;padding:90px 16px 35px; }
   .hero-title { margin-top:25px; }
-  .hero-title>span:last-child { margin-left:20px; }
+  .hero-title>span:last-child { margin-left:0; }
   .role-card { height:170px; }
   .ticker { height:50px; }
   .about,.role-story,.how,.features,.escrow,.stats,.faq { padding:50px 16px; }
