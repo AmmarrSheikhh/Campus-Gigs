@@ -8,22 +8,22 @@ import org.hibernate.Transaction;
 import java.util.List;
 import java.util.Locale;
 
-<span class="nc" id="L11">public class SkillDAO implements SkillRepository {</span>
+<span class="fc" id="L11">public class SkillDAO implements SkillRepository {</span>
     @Override public Skill findOrCreate(String name) {
-<span class="nc bnc" id="L13" title="All 4 branches missed.">        if (name == null || name.isBlank()) throw new IllegalArgumentException(&quot;Skill name is required&quot;);</span>
-<span class="nc" id="L14">        String clean = name.trim();</span>
-<span class="nc" id="L15">        Transaction transaction = null;</span>
-<span class="nc" id="L16">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
-<span class="nc" id="L17">            transaction = session.beginTransaction();</span>
-<span class="nc" id="L18">            Skill skill = session.createQuery(&quot;from Skill s where lower(s.skillName) = :name&quot;, Skill.class)</span>
-<span class="nc" id="L19">                    .setParameter(&quot;name&quot;, clean.toLowerCase(Locale.ROOT))</span>
-<span class="nc" id="L20">                    .uniqueResult();</span>
-<span class="nc bnc" id="L21" title="All 2 branches missed.">            if (skill == null) {</span>
-<span class="nc" id="L22">                skill = new Skill(clean);</span>
-<span class="nc" id="L23">                session.persist(skill);</span>
+<span class="pc bpc" id="L13" title="2 of 4 branches missed.">        if (name == null || name.isBlank()) throw new IllegalArgumentException(&quot;Skill name is required&quot;);</span>
+<span class="fc" id="L14">        String clean = name.trim();</span>
+<span class="fc" id="L15">        Transaction transaction = null;</span>
+<span class="fc" id="L16">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
+<span class="fc" id="L17">            transaction = session.beginTransaction();</span>
+<span class="fc" id="L18">            Skill skill = session.createQuery(&quot;from Skill s where lower(s.skillName) = :name&quot;, Skill.class)</span>
+<span class="fc" id="L19">                    .setParameter(&quot;name&quot;, clean.toLowerCase(Locale.ROOT))</span>
+<span class="fc" id="L20">                    .uniqueResult();</span>
+<span class="pc bpc" id="L21" title="1 of 2 branches missed.">            if (skill == null) {</span>
+<span class="fc" id="L22">                skill = new Skill(clean);</span>
+<span class="fc" id="L23">                session.persist(skill);</span>
             }
-<span class="nc" id="L25">            transaction.commit();</span>
-<span class="nc" id="L26">            return skill;</span>
+<span class="fc" id="L25">            transaction.commit();</span>
+<span class="fc" id="L26">            return skill;</span>
 <span class="nc" id="L27">        } catch (RuntimeException ex) {</span>
 <span class="nc bnc" id="L28" title="All 4 branches missed.">            if (transaction != null &amp;&amp; transaction.isActive()) transaction.rollback();</span>
 <span class="nc" id="L29">            throw ex;</span>

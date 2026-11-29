@@ -1,13 +1,14 @@
 package com.campusgigs.controller;
 
 import com.campusgigs.controller.dto.AuthDtos.*;
+import com.campusgigs.dao.UserRepository;
 import com.campusgigs.model.User;
 import com.campusgigs.service.AuthService;
 import io.javalin.Javalin;
 import java.util.Map;
 
 public final class AuthController {
-    public AuthController(Javalin app, AuthService auth) {
+    public AuthController(Javalin app, AuthService auth, UserRepository users) {
         app.post("/api/register", ctx -> {
             try {
                 RegisterRequest req = ctx.bodyAsClass(RegisterRequest.class);
@@ -43,6 +44,25 @@ public final class AuthController {
         app.post("/api/logout", ctx -> {
             ctx.req().getSession().invalidate();
             ctx.status(204);
+        });
+        app.get("/api/me", ctx -> {
+            Integer userId = ctx.sessionAttribute("userId");
+            if (userId == null) {
+                ctx.status(403).json(Map.of("error", "Authentication required"));
+                return;
+            }
+            User user = users.findById(userId);
+            if (user == null || !user.isActive()) {
+                ctx.status(403).json(Map.of("error", "Authentication required"));
+                return;
+            }
+            ctx.json(Map.of(
+                    "userId", user.getUserId(),
+                    "fullName", user.getFullName(),
+                    "email", user.getEmail(),
+                    "role", user.roleCode(),
+                    "dashboard", user.dashboardRoute(),
+                    "tokenBalance", user.getTokenBalance()));
         });
     }
 }

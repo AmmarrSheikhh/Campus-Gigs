@@ -20,12 +20,12 @@ public class EscrowTransaction {
     private BigDecimal amount;
     @Column(length = 20, nullable = false)
     private String status;
-    @Column(name = &quot;created_at&quot;, updatable = false)
-<span class="nc" id="L24">    private LocalDateTime createdAt = LocalDateTime.now();</span>
-    @Column(name = &quot;updated_at&quot;)
-<span class="nc" id="L26">    private LocalDateTime updatedAt = LocalDateTime.now();</span>
+<span class="pc" id="L23">    @Column(name = &quot;created_at&quot;, updatable = false)</span>
+<span class="pc" id="L24">    private LocalDateTime createdAt = LocalDateTime.now();</span>
+<span class="pc" id="L25">    @Column(name = &quot;updated_at&quot;)</span>
+<span class="pc" id="L26">    private LocalDateTime updatedAt = LocalDateTime.now();</span>
 
-<span class="nc" id="L28">    protected EscrowTransaction() {}</span>
+<span class="fc" id="L28">    protected EscrowTransaction() {}</span>
 <span class="nc" id="L29">    public EscrowTransaction(int gigId, BigDecimal amount) {</span>
 <span class="nc" id="L30">        this.gigId = gigId;</span>
 <span class="nc" id="L31">        this.amount = amount;</span>

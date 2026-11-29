@@ -8,10 +8,10 @@ import org.hibernate.Transaction;
 import java.util.List;
 import java.util.Locale;
 
-<span class="nc" id="L11">public class UserDAO implements UserRepository {</span>
+<span class="fc" id="L11">public class UserDAO implements UserRepository {</span>
     @Override public void save(User user) {
-<span class="nc" id="L13">        inTransaction(session -&gt; session.persist(user));</span>
-<span class="nc" id="L14">    }</span>
+<span class="fc" id="L13">        inTransaction(session -&gt; session.persist(user));</span>
+<span class="fc" id="L14">    }</span>
 
     @Override public User findByEmail(String email) {
 <span class="nc" id="L17">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
@@ -22,8 +22,8 @@ import java.util.Locale;
     }
 
     @Override public User findById(int id) {
-<span class="nc" id="L25">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
-<span class="nc" id="L26">            return session.get(User.class, id);</span>
+<span class="fc" id="L25">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
+<span class="fc" id="L26">            return session.get(User.class, id);</span>
         }
     }
 
@@ -46,15 +46,15 @@ import java.util.Locale;
 <span class="nc" id="L46">    }</span>
 
     private void inTransaction(java.util.function.Consumer&lt;Session&gt; action) {
-<span class="nc" id="L49">        Transaction transaction = null;</span>
-<span class="nc" id="L50">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
-<span class="nc" id="L51">            transaction = session.beginTransaction();</span>
-<span class="nc" id="L52">            action.accept(session);</span>
-<span class="nc" id="L53">            transaction.commit();</span>
+<span class="fc" id="L49">        Transaction transaction = null;</span>
+<span class="fc" id="L50">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
+<span class="fc" id="L51">            transaction = session.beginTransaction();</span>
+<span class="fc" id="L52">            action.accept(session);</span>
+<span class="fc" id="L53">            transaction.commit();</span>
 <span class="nc" id="L54">        } catch (RuntimeException ex) {</span>
 <span class="nc bnc" id="L55" title="All 4 branches missed.">            if (transaction != null &amp;&amp; transaction.isActive()) transaction.rollback();</span>
 <span class="nc" id="L56">            throw ex;</span>
-        }
-<span class="nc" id="L58">    }</span>
+<span class="fc" id="L57">        }</span>
+<span class="fc" id="L58">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

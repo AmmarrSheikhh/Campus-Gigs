@@ -15,7 +15,7 @@ public class Client extends User {
     @Column(name = &quot;campus_block&quot;, length = 50)
     private String campusBlock;
 
-<span class="nc" id="L18">    protected Client() {}</span>
+<span class="fc" id="L18">    protected Client() {}</span>
 
     public Client(String name, String email, String hash,
                   String department, String campusBlock) {
@@ -40,7 +40,7 @@ public class Client extends User {
 <span class="nc" id="L40">        campusBlock = v;</span>
 <span class="nc" id="L41">    }</span>
 
-<span class="nc" id="L43">    @Override public String roleCode() { return &quot;CLIENT&quot;; }</span>
+<span class="fc" id="L43">    @Override public String roleCode() { return &quot;CLIENT&quot;; }</span>
 <span class="nc" id="L44">    @Override public String dashboardRoute() { return &quot;/client&quot;; }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

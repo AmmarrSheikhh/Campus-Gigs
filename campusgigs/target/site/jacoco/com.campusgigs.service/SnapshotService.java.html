@@ -17,8 +17,8 @@ public class SnapshotService {
     private final SnapshotSerializer serializer;
     private final Path snapshotDirectory;
 
-<span class="fc" id="L20">    public SnapshotService(DisputeRepository disputes, LedgerReadRepository ledger,</span>
-                           SnapshotSerializer serializer, Path snapshotDirectory) {
+    public SnapshotService(DisputeRepository disputes, LedgerReadRepository ledger,
+<span class="fc" id="L21">                           SnapshotSerializer serializer, Path snapshotDirectory) {</span>
 <span class="fc" id="L22">        this.disputes = Objects.requireNonNull(disputes);</span>
 <span class="fc" id="L23">        this.ledger = Objects.requireNonNull(ledger);</span>
 <span class="fc" id="L24">        this.serializer = Objects.requireNonNull(serializer);</span>
@@ -62,8 +62,8 @@ public class SnapshotService {
 <span class="fc" id="L62">        byte[] bytes = input.readAllBytes();</span>
         try {
 <span class="fc" id="L64">            return serializer.deserialize(bytes);</span>
-        } catch (InvalidClassException | StreamCorruptedException |
-<span class="fc" id="L66">                 EOFException | ClassNotFoundException ex) {</span>
+<span class="fc" id="L65">        } catch (InvalidClassException | StreamCorruptedException |</span>
+                 EOFException | ClassNotFoundException ex) {
 <span class="fc" id="L67">            throw ex;</span>
         }
     }

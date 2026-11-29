@@ -11,8 +11,8 @@ public class ActivitySnapshot implements Serializable {
     private final List&lt;DisputeRecord&gt; disputes;
     private final List&lt;TransactionRecord&gt; transactions;
 
-<span class="fc" id="L14">    public ActivitySnapshot(List&lt;DisputeRecord&gt; disputes,</span>
-                            List&lt;TransactionRecord&gt; transactions) {
+    public ActivitySnapshot(List&lt;DisputeRecord&gt; disputes,
+<span class="fc" id="L15">                            List&lt;TransactionRecord&gt; transactions) {</span>
 <span class="fc" id="L16">        this.snapshotId = &quot;snapshot-&quot; + System.currentTimeMillis();</span>
 <span class="fc" id="L17">        this.createdAt = LocalDateTime.now();</span>
 <span class="fc" id="L18">        this.disputes = List.copyOf(disputes);</span>

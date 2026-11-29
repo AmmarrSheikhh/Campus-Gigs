@@ -29,17 +29,17 @@ public abstract class User implements Serializable {
     @Column(name = &quot;password_hash&quot;, length = 255, nullable = false)
     protected String passwordHash;
 
-    @Column(name = &quot;token_balance&quot;, precision = 12, scale = 2, nullable = false,
+<span class="fc" id="L32">    @Column(name = &quot;token_balance&quot;, precision = 12, scale = 2, nullable = false,</span>
             updatable = false)
-<span class="pc" id="L34">    protected BigDecimal tokenBalance = new BigDecimal(&quot;1000.00&quot;);</span>
+    protected BigDecimal tokenBalance = new BigDecimal(&quot;1000.00&quot;);
 
-    @Column(name = &quot;account_status&quot;, length = 20, nullable = false)
-<span class="pc" id="L37">    protected String accountStatus = &quot;ACTIVE&quot;;</span>
+<span class="fc" id="L36">    @Column(name = &quot;account_status&quot;, length = 20, nullable = false)</span>
+    protected String accountStatus = &quot;ACTIVE&quot;;
 
-    @Column(name = &quot;created_at&quot;, updatable = false, nullable = false)
-<span class="pc" id="L40">    protected LocalDateTime createdAt = LocalDateTime.now();</span>
+<span class="fc" id="L39">    @Column(name = &quot;created_at&quot;, updatable = false, nullable = false)</span>
+<span class="fc" id="L40">    protected LocalDateTime createdAt = LocalDateTime.now();</span>
 
-<span class="nc" id="L42">    protected User() {}</span>
+<span class="fc" id="L42">    protected User() {}</span>
 
 <span class="fc" id="L44">    protected User(String fullName, String email, String passwordHash) {</span>
 <span class="fc" id="L45">        this.fullName = fullName;</span>
@@ -48,7 +48,7 @@ public abstract class User implements Serializable {
 <span class="fc" id="L48">    }</span>
 
     public int getUserId() {
-<span class="nc" id="L51">        return userId;</span>
+<span class="fc" id="L51">        return userId;</span>
     }
 
     public String getFullName() {
@@ -91,8 +91,8 @@ public abstract class User implements Serializable {
 <span class="fc" id="L91">    }</span>
 <span class="fc" id="L92">    public boolean isActive() { return &quot;ACTIVE&quot;.equals(accountStatus); }</span>
     public void setActive(boolean active) {
-<span class="nc bnc" id="L94" title="All 2 branches missed.">        setAccountStatus(active ? &quot;ACTIVE&quot; : &quot;SUSPENDED&quot;);</span>
-<span class="nc" id="L95">    }</span>
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        setAccountStatus(active ? &quot;ACTIVE&quot; : &quot;SUSPENDED&quot;);</span>
+<span class="fc" id="L95">    }</span>
 
     public LocalDateTime getCreatedAt() {
 <span class="nc" id="L98">        return createdAt;</span>

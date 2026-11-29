@@ -60,8 +60,12 @@ public final class App {
             config.staticFiles.add("/public");
         }).start(7070);
 
+        app.get("/freelancer", ctx -> ctx.redirect("/freelancer.html"));
+        app.get("/client", ctx -> ctx.redirect("/client.html"));
+        app.get("/admin", ctx -> ctx.redirect("/admin.html"));
+
         AuthGuard.register(app, users);
-        new AuthController(app, auth);
+        new AuthController(app, auth, users);
         new ProfileController(app, profiles);
         new AdminController(app, admin, activity);
         new EscrowController(app, ledgerService);

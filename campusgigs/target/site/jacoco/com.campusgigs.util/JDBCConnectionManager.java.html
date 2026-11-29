@@ -10,16 +10,16 @@ public final class JDBCConnectionManager {
     public static Connection getConnection() throws SQLException {
 
 <span class="nc" id="L12">        String url = System.getenv().getOrDefault(</span>
-<span class="nc" id="L13">                &quot;CAMPUS_GIGS_DB_URL&quot;,</span>
-<span class="nc" id="L14">                &quot;jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true&quot;</span>
+                &quot;CAMPUS_GIGS_DB_URL&quot;,
+                &quot;jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true&quot;
         );
 
 <span class="nc" id="L17">        String user = System.getenv().getOrDefault(</span>
-<span class="nc" id="L18">                &quot;CAMPUS_GIGS_DB_USER&quot;, &quot;root&quot;</span>
+                &quot;CAMPUS_GIGS_DB_USER&quot;, &quot;campusgigs&quot;
         );
 
 <span class="nc" id="L21">        String password = System.getenv().getOrDefault(</span>
-<span class="nc" id="L22">                &quot;CAMPUS_GIGS_DB_PASSWORD&quot;, &quot;&quot;</span>
+                &quot;CAMPUS_GIGS_DB_PASSWORD&quot;, &quot;&quot;
         );
 
 <span class="nc" id="L25">        return DriverManager.getConnection(url, user, password);</span>
@@ -29,7 +29,7 @@ public final class JDBCConnectionManager {
         try {
 <span class="nc" id="L30">            return getConnection();</span>
 <span class="nc" id="L31">        } catch (SQLException ex) {</span>
-<span class="nc" id="L32">            throw new IllegalStateException(&quot;Unable to open JDBC connection&quot;, ex);</span>
+<span class="nc" id="L32">            throw new RuntimeException(&quot;Unable to open JDBC connection&quot;, ex);</span>
         }
     }
 }

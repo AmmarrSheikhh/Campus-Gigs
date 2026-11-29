@@ -18,8 +18,8 @@ import java.util.List;
     public List&lt;Dispute&gt; findOpen() {
 <span class="nc" id="L19">        try (Session session = HibernateUtil.getSessionFactory().openSession()) {</span>
 <span class="nc" id="L20">            return session.createQuery(</span>
-<span class="nc" id="L21">                    &quot;from Dispute d where d.status = 'OPEN' order by d.createdAt asc&quot;,</span>
-<span class="nc" id="L22">                    Dispute.class)</span>
+                    &quot;from Dispute d where d.status = 'OPEN' order by d.createdAt asc&quot;,
+                    Dispute.class)
 <span class="nc" id="L23">                    .list();</span>
         }
     }

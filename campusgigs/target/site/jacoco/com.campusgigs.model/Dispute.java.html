@@ -15,18 +15,18 @@ public class Dispute {
     private int raisedBy;
     @Column(columnDefinition = &quot;NVARCHAR(MAX)&quot;, nullable = false)
     private String reason;
-    @Column(length = 20, nullable = false)
-<span class="nc" id="L19">    private String status = &quot;OPEN&quot;;</span>
+<span class="pc" id="L18">    @Column(length = 20, nullable = false)</span>
+    private String status = &quot;OPEN&quot;;
     @Column(name = &quot;resolution_notes&quot;, columnDefinition = &quot;NVARCHAR(MAX)&quot;)
     private String resolutionNotes;
     @Column(name = &quot;resolved_by&quot;)
     private Integer resolvedBy;
-    @Column(name = &quot;created_at&quot;, updatable = false)
-<span class="nc" id="L25">    private LocalDateTime createdAt = LocalDateTime.now();</span>
+<span class="pc" id="L24">    @Column(name = &quot;created_at&quot;, updatable = false)</span>
+<span class="pc" id="L25">    private LocalDateTime createdAt = LocalDateTime.now();</span>
     @Column(name = &quot;resolved_at&quot;)
     private LocalDateTime resolvedAt;
 
-<span class="nc" id="L29">    protected Dispute() {}</span>
+<span class="fc" id="L29">    protected Dispute() {}</span>
 <span class="nc" id="L30">    public Dispute(int gigId, int raisedBy, String reason) {</span>
 <span class="nc" id="L31">        this.gigId = gigId;</span>
 <span class="nc" id="L32">        this.raisedBy = raisedBy;</span>

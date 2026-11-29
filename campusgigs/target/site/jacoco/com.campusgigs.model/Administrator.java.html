@@ -12,12 +12,12 @@ public class Administrator extends User {
     @Column(name = &quot;admin_code&quot;, length = 40, nullable = false)
     private String adminCode;
 
-<span class="nc" id="L15">    protected Administrator() {}</span>
+<span class="fc" id="L15">    protected Administrator() {}</span>
 
     public Administrator(String name, String email, String hash, String adminCode) {
-<span class="nc" id="L18">        super(name, email, hash);</span>
-<span class="nc" id="L19">        this.adminCode = adminCode;</span>
-<span class="nc" id="L20">    }</span>
+<span class="fc" id="L18">        super(name, email, hash);</span>
+<span class="fc" id="L19">        this.adminCode = adminCode;</span>
+<span class="fc" id="L20">    }</span>
 
     public String getAdminCode() {
 <span class="nc" id="L23">        return adminCode;</span>
@@ -27,7 +27,7 @@ public class Administrator extends User {
 <span class="nc" id="L27">        adminCode = v;</span>
 <span class="nc" id="L28">    }</span>
 
-<span class="nc" id="L30">    @Override public String roleCode() { return &quot;ADMINISTRATOR&quot;; }</span>
+<span class="fc" id="L30">    @Override public String roleCode() { return &quot;ADMINISTRATOR&quot;; }</span>
 <span class="nc" id="L31">    @Override public String dashboardRoute() { return &quot;/admin&quot;; }</span>
 }
 

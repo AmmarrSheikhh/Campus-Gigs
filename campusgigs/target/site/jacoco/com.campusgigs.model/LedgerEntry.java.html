@@ -21,12 +21,12 @@ public class LedgerEntry implements Serializable {
     private BigDecimal amount;
     @Column(name = &quot;balance_after&quot;, precision = 12, scale = 2)
     private BigDecimal balanceAfter;
-    @Column(name = &quot;created_at&quot;, updatable = false)
-<span class="pc" id="L25">    private LocalDateTime createdAt = LocalDateTime.now();</span>
+<span class="fc" id="L24">    @Column(name = &quot;created_at&quot;, updatable = false)</span>
+<span class="fc" id="L25">    private LocalDateTime createdAt = LocalDateTime.now();</span>
 
-<span class="nc" id="L27">    protected LedgerEntry() {}</span>
-<span class="fc" id="L28">    public LedgerEntry(Integer userId, Integer gigId, String entryType,</span>
-                       BigDecimal amount, BigDecimal balanceAfter) {
+<span class="fc" id="L27">    protected LedgerEntry() {}</span>
+    public LedgerEntry(Integer userId, Integer gigId, String entryType,
+<span class="fc" id="L29">                       BigDecimal amount, BigDecimal balanceAfter) {</span>
 <span class="fc" id="L30">        this.userId = userId;</span>
 <span class="fc" id="L31">        this.gigId = gigId;</span>
 <span class="fc" id="L32">        this.entryType = entryType;</span>

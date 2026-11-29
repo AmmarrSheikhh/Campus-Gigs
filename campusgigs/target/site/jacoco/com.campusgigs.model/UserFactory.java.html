@@ -2,8 +2,8 @@
 
 import com.campusgigs.util.PasswordEncoder;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
-import java.util.function.Supplier;
 
 public final class UserFactory {
     @FunctionalInterface
@@ -17,7 +17,7 @@ public final class UserFactory {
 <span class="fc" id="L17">    public UserFactory(PasswordEncoder passwordEncoder) {</span>
 <span class="fc" id="L18">        this.passwordEncoder = passwordEncoder;</span>
 <span class="fc" id="L19">        creators.put(&quot;CLIENT&quot;, (name, email, hash, profile) -&gt; new Client(</span>
-<span class="fc" id="L20">                name, email, hash,</span>
+                name, email, hash,
 <span class="fc" id="L21">                profile.getOrDefault(&quot;department&quot;, &quot;&quot;),</span>
 <span class="fc" id="L22">                profile.getOrDefault(&quot;campusBlock&quot;, &quot;&quot;)));</span>
 <span class="fc" id="L23">        creators.put(&quot;FREELANCER&quot;, (name, email, hash, profile) -&gt;</span>
@@ -27,7 +27,7 @@ public final class UserFactory {
     public User create(String roleCode, String name, String email, String password,
                        Map&lt;String, String&gt; profile) {
 <span class="pc bpc" id="L29" title="1 of 2 branches missed.">        if (roleCode == null) throw new IllegalArgumentException(&quot;Role is required&quot;);</span>
-<span class="fc" id="L30">        UserCreator creator = creators.get(roleCode.toUpperCase());</span>
+<span class="fc" id="L30">        UserCreator creator = creators.get(roleCode.toUpperCase(Locale.ROOT));</span>
 <span class="fc bfc" id="L31" title="All 2 branches covered.">        if (creator == null) {</span>
 <span class="fc" id="L32">            throw new IllegalArgumentException(&quot;Self-registration is limited to CLIENT or FREELANCER&quot;);</span>
         }

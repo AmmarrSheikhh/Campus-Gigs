@@ -14,13 +14,13 @@ public class Freelancer extends User {
     @Column(columnDefinition = &quot;NVARCHAR(MAX)&quot;)
     private String bio;
 
-    @Column(name = &quot;hourly_rate&quot;, precision = 8, scale = 2)
-<span class="pc" id="L18">    private BigDecimal hourlyRate = BigDecimal.ZERO.setScale(2);</span>
+<span class="fc" id="L17">    @Column(name = &quot;hourly_rate&quot;, precision = 8, scale = 2)</span>
+<span class="fc" id="L18">    private BigDecimal hourlyRate = BigDecimal.ZERO.setScale(2);</span>
 
-    @Column(name = &quot;avg_rating&quot;, precision = 3, scale = 2)
-<span class="pc" id="L21">    private BigDecimal rating = BigDecimal.ZERO.setScale(2);</span>
+<span class="fc" id="L20">    @Column(name = &quot;avg_rating&quot;, precision = 3, scale = 2)</span>
+<span class="fc" id="L21">    private BigDecimal rating = BigDecimal.ZERO.setScale(2);</span>
 
-    @ManyToMany(
+<span class="fc" id="L23">    @ManyToMany(</span>
             fetch = FetchType.EAGER,
             cascade = {CascadeType.PERSIST, CascadeType.MERGE}
     )
@@ -29,9 +29,9 @@ public class Freelancer extends User {
             joinColumns = @JoinColumn(name = &quot;freelancer_id&quot;),
             inverseJoinColumns = @JoinColumn(name = &quot;skill_id&quot;)
     )
-<span class="pc" id="L32">    private Set&lt;Skill&gt; skills = new HashSet&lt;&gt;();</span>
+    private Set&lt;Skill&gt; skills = new HashSet&lt;&gt;();
 
-<span class="nc" id="L34">    protected Freelancer() {}</span>
+<span class="fc" id="L34">    protected Freelancer() {}</span>
 
     public Freelancer(String name, String email, String hash) {
 <span class="fc" id="L37">        super(name, email, hash);</span>

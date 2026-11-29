@@ -27,7 +27,7 @@ public final class DataSeeder {
                            String department, String campusBlock) {
 <span class="nc bnc" id="L28" title="All 2 branches missed.">        if (users.findByEmail(email) == null) {</span>
 <span class="nc" id="L29">            users.save(new Client(name, email, passwordEncoder.hash(password),</span>
-<span class="nc" id="L30">                    department, campusBlock));</span>
+                    department, campusBlock));
         }
 <span class="nc" id="L32">    }</span>
 

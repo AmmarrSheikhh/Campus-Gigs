@@ -6,44 +6,44 @@ import org.hibernate.cfg.Configuration;
 
 public final class HibernateUtil {
 
-<span class="nc" id="L9">    private static final SessionFactory SESSION_FACTORY =</span>
-<span class="nc" id="L10">            buildSessionFactory();</span>
+<span class="fc" id="L9">    private static final SessionFactory SESSION_FACTORY =</span>
+<span class="fc" id="L10">            buildSessionFactory();</span>
 
     private HibernateUtil() {}
 
     private static SessionFactory buildSessionFactory() {
 
         try {
-<span class="nc" id="L17">            Configuration config =</span>
-<span class="nc" id="L18">                    new Configuration().configure(&quot;hibernate.cfg.xml&quot;);</span>
+<span class="fc" id="L17">            Configuration config =</span>
+<span class="fc" id="L18">                    new Configuration().configure(&quot;hibernate.cfg.xml&quot;);</span>
 
-<span class="nc" id="L20">            String testUrl = System.getenv(&quot;CAMPUS_GIGS_TEST_H2&quot;);</span>
-<span class="nc bnc" id="L21" title="All 2 branches missed.">            if (&quot;true&quot;.equalsIgnoreCase(testUrl)) {</span>
-<span class="nc" id="L22">                config.setProperty(&quot;hibernate.connection.driver_class&quot;, &quot;org.h2.Driver&quot;);</span>
-<span class="nc" id="L23">                config.setProperty(&quot;hibernate.connection.url&quot;,</span>
-<span class="nc" id="L24">                        &quot;jdbc:h2:mem:test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1&quot;);</span>
-<span class="nc" id="L25">                config.setProperty(&quot;hibernate.connection.username&quot;, &quot;sa&quot;);</span>
-<span class="nc" id="L26">                config.setProperty(&quot;hibernate.connection.password&quot;, &quot;&quot;);</span>
-<span class="nc" id="L27">                config.setProperty(&quot;hibernate.dialect&quot;, &quot;org.hibernate.dialect.H2Dialect&quot;);</span>
-<span class="nc" id="L28">                config.setProperty(&quot;hibernate.hbm2ddl.auto&quot;, &quot;create-drop&quot;);</span>
-<span class="nc" id="L29">                return config.buildSessionFactory();</span>
+<span class="fc" id="L20">            String testUrl = System.getenv(&quot;CAMPUS_GIGS_TEST_H2&quot;);</span>
+<span class="pc bpc" id="L21" title="1 of 2 branches missed.">            if (&quot;true&quot;.equalsIgnoreCase(testUrl)) {</span>
+<span class="fc" id="L22">                config.setProperty(&quot;hibernate.connection.driver_class&quot;, &quot;org.h2.Driver&quot;);</span>
+<span class="fc" id="L23">                config.setProperty(&quot;hibernate.connection.url&quot;,</span>
+                        &quot;jdbc:h2:mem:test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1&quot;);
+<span class="fc" id="L25">                config.setProperty(&quot;hibernate.connection.username&quot;, &quot;sa&quot;);</span>
+<span class="fc" id="L26">                config.setProperty(&quot;hibernate.connection.password&quot;, &quot;&quot;);</span>
+<span class="fc" id="L27">                config.setProperty(&quot;hibernate.dialect&quot;, &quot;org.hibernate.dialect.H2Dialect&quot;);</span>
+<span class="fc" id="L28">                config.setProperty(&quot;hibernate.hbm2ddl.auto&quot;, &quot;create-drop&quot;);</span>
+<span class="fc" id="L29">                return config.buildSessionFactory();</span>
             }
 
 <span class="nc" id="L32">            config.setProperty(&quot;hibernate.connection.url&quot;,</span>
 <span class="nc" id="L33">                    System.getenv().getOrDefault(&quot;CAMPUS_GIGS_DB_URL&quot;,</span>
-<span class="nc" id="L34">                            &quot;jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true&quot;));</span>
+                            &quot;jdbc:sqlserver://localhost:1433;databaseName=CampusGigs;encrypt=true;trustServerCertificate=true&quot;));
 
 <span class="nc" id="L36">            config.setProperty(</span>
-<span class="nc" id="L37">                    &quot;hibernate.connection.username&quot;,</span>
+                    &quot;hibernate.connection.username&quot;,
 <span class="nc" id="L38">                    System.getenv().getOrDefault(</span>
-<span class="nc" id="L39">                            &quot;CAMPUS_GIGS_DB_USER&quot;, &quot;root&quot;</span>
+                            &quot;CAMPUS_GIGS_DB_USER&quot;, &quot;campusgigs&quot;
                     )
             );
 
 <span class="nc" id="L43">            config.setProperty(</span>
-<span class="nc" id="L44">                    &quot;hibernate.connection.password&quot;,</span>
+                    &quot;hibernate.connection.password&quot;,
 <span class="nc" id="L45">                    System.getenv().getOrDefault(</span>
-<span class="nc" id="L46">                            &quot;CAMPUS_GIGS_DB_PASSWORD&quot;, &quot;&quot;</span>
+                            &quot;CAMPUS_GIGS_DB_PASSWORD&quot;, &quot;&quot;
                     )
             );
 
@@ -55,7 +55,7 @@ public final class HibernateUtil {
     }
 
     public static SessionFactory getSessionFactory() {
-<span class="nc" id="L58">        return SESSION_FACTORY;</span>
+<span class="fc" id="L58">        return SESSION_FACTORY;</span>
     }
 
     public static void shutdown() {
