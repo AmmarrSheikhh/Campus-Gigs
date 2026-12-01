@@ -3,7 +3,6 @@ package com.campusgigs.controller;
 import com.campusgigs.service.DisputeCenterService;
 import com.campusgigs.service.DisputeService;
 import com.campusgigs.service.SnapshotService;
-import com.campusgigs.dao.DisputeRepository;
 import io.javalin.Javalin;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -18,9 +17,31 @@ public final class DisputeController {
     public record EscalationRequest(String note) {}
 
     public DisputeController(Javalin app, DisputeService disputes,
-                             SnapshotService snapshots, DisputeRepository disputeRead,
-                             DisputeCenterService center) {
-        app.get("/api/admin/disputes", ctx -> ctx.json(disputeRead.findOpen()));
+                             SnapshotService snapshots, DisputeCenterService center) {
+        app.get("/api/admin/disputes", ctx -> {
+            try {
+                ctx.json(center.adminList("OPEN"));
+            } catch (Exception ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
+        // Registered before /{id} so "history" is not parsed as a dispute id.
+        app.get("/api/admin/disputes/history", ctx -> {
+            try {
+                ctx.json(center.adminList("RESOLVED"));
+            } catch (Exception ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
+        app.get("/api/admin/disputes/{id}", ctx -> {
+            try {
+                ctx.json(center.adminDetails(Integer.parseInt(ctx.pathParam("id"))));
+            } catch (NumberFormatException ex) {
+                ErrorMapper.handle(ctx, new IllegalArgumentException("Invalid dispute id"));
+            } catch (Exception ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
         app.post("/api/gigs/{id}/dispute", ctx -> {
             try {
                 Integer userId = ctx.sessionAttribute("userId");
@@ -65,7 +86,12 @@ public final class DisputeController {
                     return;
                 }
                 ResolutionRequest request = ctx.bodyAsClass(ResolutionRequest.class);
+                if (request == null) throw new IllegalArgumentException("Choose a resolution");
+                if (request.notes() == null || request.notes().isBlank()) {
+                    throw new IllegalArgumentException("Resolution notes are required");
+                }
                 int disputeId = Integer.parseInt(ctx.pathParam("id"));
+                center.requireAllowedResolution(disputeId, request.type());
                 disputes.resolve(disputeId, adminId,
                         request.type(), request.freelancerPercent(), request.notes());
                 center.resolved(disputeId);
@@ -87,9 +113,9 @@ public final class DisputeController {
         });
         app.post("/api/admin/snapshot/restore", ctx -> {
             try {
+                // Reads and validates the file and returns its contents; it does not change live data.
                 InputStream input = new ByteArrayInputStream(ctx.bodyAsBytes());
-                snapshots.restore(input);
-                ctx.status(204);
+                ctx.json(snapshots.restore(input));
             } catch (Exception ex) {
                 ctx.status(400).json(Map.of("error",
                         "The snapshot is corrupted or incompatible. Choose another .ser file."));

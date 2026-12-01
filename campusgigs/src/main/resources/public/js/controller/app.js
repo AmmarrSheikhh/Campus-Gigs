@@ -292,6 +292,7 @@ forgotForm.addEventListener("submit", async event => {
       body: JSON.stringify({ email })
     });
     success.textContent = result.message;
+    submit.firstChild.textContent = "Send again ";
   } catch (ex) {
     error.textContent = ex.message;
   } finally {

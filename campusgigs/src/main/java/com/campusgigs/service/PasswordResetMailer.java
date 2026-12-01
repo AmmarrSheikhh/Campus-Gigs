@@ -2,5 +2,7 @@ package com.campusgigs.service;
 
 public interface PasswordResetMailer {
     boolean isConfigured();
-    void sendResetLink(String recipient, String token);
+
+    /** Emails the complete, already-built reset URL to the recipient. */
+    void sendResetLink(String recipient, String resetUrl);
 }

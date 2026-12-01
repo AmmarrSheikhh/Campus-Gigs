@@ -148,8 +148,8 @@ export function timeAgo(value){
 }
 export function statusLabel(status){return String(status||"").replace(/_/g," ")}
 
-/* ---------- Generic large modal (board, contract) ---------- */
-function bigModal(className){
+/* ---------- Generic large modal (board, contract, dispute review) ---------- */
+export function bigModal(className){
   const backdrop=el("div","modal-backdrop open");
   const modal=el("section",`modal ${className}`);modal.setAttribute("role","dialog");modal.setAttribute("aria-modal","true");
   const close=el("button","drawer-close","×");close.type="button";close.setAttribute("aria-label","Close");
@@ -162,7 +162,7 @@ function bigModal(className){
 }
 
 /* ---------- Notifications bell ---------- */
-const NOTE_ICONS={NEW_APPLICATION:"✉",HIRE_REQUEST:"★",HIRED:"✓",HIRE_ACCEPTED:"✓",HIRE_DECLINED:"✕",WORK_SUBMITTED:"⇪",WORK_APPROVED:"₮",NEW_REVIEW:"★",BOARD_CARD:"▤",DISPUTE_OPENED:"!",DISPUTE_ESCALATED:"!",DISPUTE_RESOLVED:"⚖"};
+const NOTE_ICONS={NEW_APPLICATION:"✉",HIRE_REQUEST:"★",HIRED:"✓",HIRE_ACCEPTED:"✓",HIRE_DECLINED:"✕",WORK_SUBMITTED:"⇪",WORK_APPROVED:"₮",NEW_REVIEW:"★",BOARD_CARD:"▤",DISPUTE_OPENED:"!",DISPUTE_ESCALATED:"!",DISPUTE_RESOLVED:"⚖",NEW_CLIENT_REVIEW:"★",GIG_REMOVED:"✕",PAYMENT_UPDATED:"₮",PASSWORD_HELP:"🔑"};
 export function mountNotifications(onOpen){
   const header=document.querySelector(".dash-header");if(!header)return;
   const wrap=el("div","notify");
@@ -331,6 +331,7 @@ export async function openContract(gigId,{role,onPay}={}){
 }
 
 /* ---------- Disputes ---------- */
+export const OUTCOME_LABEL={RELEASE:"Released to freelancer",REFUND:"Refunded to client",SPLIT:"Split",DISMISSED:"Dismissed · payment unfrozen"};
 export async function openDispute(gig,after){
   const d=await openModal("Open a dispute",[{name:"reason",label:`What went wrong with "${gig.title}"?`,tag:"textarea",required:true,placeholder:"Describe the problem clearly so an admin can help"}],"Review dispute");
   if(!d)return false;
@@ -348,6 +349,12 @@ export async function renderDisputes(container){
     const card=el("article","dispute-card");
     const top=el("div","feed-card-top");top.append(el("h3","",d.gigTitle),el("span","status "+(d.status==="OPEN"?"DISPUTED":"COMPLETED"),d.status==="OPEN"?"OPEN":"RESOLVED"));
     card.append(top,el("p","feed-meta",`Opened by ${d.raisedByName} · ${String(d.createdAt).slice(0,10)}`),el("p","dispute-reason",d.reason));
+    if(d.resolutionType){
+      const o=el("p","dispute-outcome");
+      o.append(el("span",`outcome-badge ${d.resolutionType}`,OUTCOME_LABEL[d.resolutionType]||d.resolutionType));
+      if(d.resolutionType!=="DISMISSED")o.append(el("span","",`Freelancer got ${money(d.freelancerAmount)} tokens`),el("span","",`Client got ${money(d.clientAmount)} tokens`));
+      card.append(o);
+    }
     if(d.resolutionNotes)card.append(el("p","dispute-resolution",`Admin decision: ${d.resolutionNotes}`));
     if(d.status==="OPEN"){
       const ask=el("button","feed-action","Request admin resolution");ask.type="button";
@@ -362,6 +369,128 @@ export async function renderDisputes(container){
     wrap.append(card);
   });
   container.append(wrap);
+}
+
+/* ---------- Profile photos ---------- */
+let photoVersions=null;let photoLoad=null;
+/** userId -> version for everyone with a photo; avoids requesting photos that don't exist. */
+export function loadPhotoVersions(force){
+  if(force||!photoLoad)photoLoad=api("/api/users/photos").then(v=>(photoVersions=v||{})).catch(()=>(photoVersions={}));
+  return photoLoad;
+}
+/** Initials that turn into the user's photo once it loads. className sets the size/shape. */
+export function avatar(userId,name,className="chat-avatar"){
+  const box=el("span",`${className} has-avatar`,initials(name));
+  box.setAttribute("aria-hidden","true");
+  const apply=()=>{
+    const v=photoVersions?.[userId];if(!v)return;
+    const img=el("img");img.alt="";img.decoding="async";img.src=`/api/users/${userId}/photo?v=${v}`;
+    img.onload=()=>box.replaceChildren(img);
+  };
+  if(photoVersions)apply();else loadPhotoVersions().then(apply);
+  return box;
+}
+/** Center-crops and shrinks an image file to a square JPEG data URL (keeps uploads small). */
+function squareJpeg(file,size=320){
+  return new Promise((resolve,reject)=>{
+    const url=URL.createObjectURL(file);const img=new Image();
+    img.onload=()=>{
+      const side=Math.min(img.naturalWidth,img.naturalHeight);
+      const canvas=document.createElement("canvas");canvas.width=size;canvas.height=size;
+      const g=canvas.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,size,size);
+      g.drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,size,size);
+      URL.revokeObjectURL(url);resolve(canvas.toDataURL("image/jpeg",0.86));
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("That file couldn't be opened as an image"))};
+    img.src=url;
+  });
+}
+/** Upload / change / remove your own profile photo. */
+export async function openPhotoEditor(me,{onChange}={}){
+  await loadPhotoVersions();
+  const has=!!photoVersions?.[me.userId];
+  const backdrop=el("div","modal-backdrop open");const modal=el("section","modal photo-modal");
+  modal.append(el("p","","PROFILE PHOTO"),el("h2","",has?"Change your photo":"Add a profile photo"));
+  const preview=el("div","photo-preview");preview.append(avatar(me.userId,me.fullName,"photo-preview-avatar"));
+  const input=el("input");input.type="file";input.accept="image/jpeg,image/png,image/webp";input.className="photo-file";input.id="photo-file";
+  const pick=el("label","small-button photo-pick","Choose a photo");pick.htmlFor="photo-file";
+  const hint=el("p","board-hint","JPG, PNG or WebP. It's cropped to a square and shrunk before uploading. Everyone you work with sees it.");
+  const error=el("p","form-error");error.setAttribute("role","alert");
+  const actions=el("div","modal-actions");
+  const cancel=el("button","","Cancel");cancel.type="button";
+  const remove=el("button","","Remove photo");remove.type="button";remove.hidden=!has;
+  const save=el("button","","Save photo");save.type="button";save.disabled=true;
+  actions.append(cancel,remove,save);
+  modal.append(preview,input,pick,hint,error,actions);backdrop.append(modal);document.body.append(backdrop);
+  const close=()=>{document.removeEventListener("keydown",onKey);backdrop.remove()};
+  const onKey=e=>{if(e.key==="Escape")close()};document.addEventListener("keydown",onKey);
+  cancel.onclick=close;backdrop.onclick=e=>{if(e.target===backdrop)close()};
+  let dataUrl=null;
+  input.onchange=async()=>{
+    error.textContent="";const file=input.files[0];if(!file)return;
+    if(!/^image\/(jpeg|png|webp)$/.test(file.type)){error.textContent="Choose a JPG, PNG or WebP image.";return}
+    if(file.size>15*1024*1024){error.textContent="That image is over 15 MB. Choose a smaller one.";return}
+    try{dataUrl=await squareJpeg(file);const img=el("img");img.src=dataUrl;img.alt="New photo preview";const box=el("span","photo-preview-avatar has-avatar");box.append(img);preview.replaceChildren(box);save.disabled=false;pick.textContent="Choose a different photo"}
+    catch(e){error.textContent=e.message}
+  };
+  save.onclick=async()=>{
+    if(!dataUrl)return;save.disabled=true;
+    try{await api("/api/me/photo",{method:"PUT",body:JSON.stringify({image:dataUrl})});await loadPhotoVersions(true);toast("Profile photo saved");close();onChange?.()}
+    catch(e){error.textContent=e.message;save.disabled=false}
+  };
+  remove.onclick=async()=>{
+    if(!await confirmAction("Remove your photo?","Your initials will show instead.","Remove photo"))return;
+    try{await api("/api/me/photo",{method:"DELETE"});await loadPhotoVersions(true);toast("Photo removed");close();onChange?.()}catch(e){error.textContent=e.message}
+  };
+}
+/** A round avatar button in the header that opens the photo editor (all roles). */
+export function mountProfileChip(me){
+  const header=document.querySelector(".dash-header");if(!header||!me)return;
+  let chip=header.querySelector(".profile-chip");
+  if(!chip){chip=el("button","profile-chip");chip.type="button";header.insertBefore(chip,header.querySelector(".wallet-chip"))}
+  chip.title="Your profile photo";chip.setAttribute("aria-label",`${me.fullName}: change profile photo`);
+  const paint=()=>chip.replaceChildren(avatar(me.userId,me.fullName,"profile-chip-avatar"));
+  paint();
+  chip.onclick=()=>openPhotoEditor(me,{onChange:paint});
+}
+
+/* ---------- Client reputation (rated by freelancers) ---------- */
+export function clientRatingText(r){
+  return r&&r.reviewCount?`${stars(r.rating)} ${Number(r.rating).toFixed(1)} · ${r.reviewCount} review${r.reviewCount===1?"":"s"}`:"New client · no ratings yet";
+}
+export function clientReviewItem(r){
+  const item=el("article","review-item");
+  const head=el("div","review-head");
+  head.append(el("span","review-stars",stars(r.rating)),el("span","review-meta",`Verified freelancer · ${r.gigTitle||"Gig"} · ${String(r.createdAt||"").slice(0,10)}`));
+  item.append(head,el("p","review-text",r.comment||"No written feedback."));
+  return item;
+}
+/** Side drawer with a client's rating and reviews from freelancers. onMessage(client) adds a Message button. */
+export async function openClientProfile(clientId,{onMessage}={}){
+  const backdrop=el("div","drawer-backdrop");
+  const drawer=el("aside","profile-drawer");drawer.setAttribute("role","dialog");drawer.setAttribute("aria-modal","true");
+  const close=el("button","drawer-close","×");close.type="button";close.setAttribute("aria-label","Close profile");
+  drawer.append(close,el("p","feed-count","Loading client…"));
+  backdrop.append(drawer);document.body.append(backdrop);
+  requestAnimationFrame(()=>backdrop.classList.add("open"));
+  const onKey=e=>{if(e.key==="Escape")dismiss()};
+  function dismiss(){backdrop.classList.remove("open");document.removeEventListener("keydown",onKey);setTimeout(()=>backdrop.remove(),300)}
+  document.addEventListener("keydown",onKey);
+  close.onclick=dismiss;backdrop.onclick=e=>{if(e.target===backdrop)dismiss()};close.focus();
+  let c;
+  try{c=await api(`/api/clients/${clientId}/profile`)}catch(e){drawer.replaceChildren(close,el("p","feed-count",e.message));return}
+  const header=el("header","drawer-header");
+  const who=el("div","drawer-who");
+  who.append(el("p","board-kicker","CLIENT"),el("h2","",c.fullName),el("p","drawer-rating",clientRatingText(c)));
+  const meta=el("div","drawer-meta");meta.append(chip(`Member since ${String(c.memberSince||"").slice(0,7)}`));who.append(meta);
+  header.append(avatar(c.clientId,c.fullName,"talent-avatar drawer-avatar"),who);
+  const nodes=[close,header];
+  if(onMessage){const m=el("button","feed-action","Message client");m.type="button";m.onclick=()=>{dismiss();onMessage(c)};nodes.push(m)}
+  const rev=section("What freelancers say",clientRatingText(c));
+  if(c.reviews.length)c.reviews.forEach(r=>rev.append(clientReviewItem(r)));
+  else rev.append(el("p","feed-count","No freelancer has rated this client yet."));
+  nodes.push(rev);
+  drawer.replaceChildren(...nodes);
 }
 
 export function section(titleText,countText){

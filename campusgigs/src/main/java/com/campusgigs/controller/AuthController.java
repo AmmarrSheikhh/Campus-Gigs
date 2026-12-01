@@ -4,17 +4,21 @@ import com.campusgigs.controller.dto.AuthDtos.*;
 import com.campusgigs.dao.UserRepository;
 import com.campusgigs.model.User;
 import com.campusgigs.service.AuthService;
-import com.campusgigs.service.PasswordResetMailer;
+import com.campusgigs.service.PasswordResetService;
 import io.javalin.Javalin;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public final class AuthController {
-    private static final Logger LOGGER = LoggerFactory.getLogger(AuthController.class);
+
+    /** The URL the browser used to reach us (proxy-aware). Only trusted for local or admin-built links. */
+    private static String baseUrl(io.javalin.http.Context ctx) {
+        String proto = ctx.header("X-Forwarded-Proto");
+        String scheme = proto == null || proto.isBlank() ? ctx.scheme() : proto.split(",")[0].trim();
+        return scheme + "://" + ctx.host();
+    }
 
     public AuthController(Javalin app, AuthService auth, UserRepository users,
-                         PasswordResetMailer resetMailer) {
+                          PasswordResetService resets) {
         app.post("/api/register", ctx -> {
             try {
                 RegisterRequest req = ctx.bodyAsClass(RegisterRequest.class);
@@ -51,20 +55,17 @@ public final class AuthController {
             try {
                 PasswordResetRequest req = ctx.bodyAsClass(PasswordResetRequest.class);
                 if (req == null) throw new IllegalArgumentException("Request body is required");
-                if (!resetMailer.isConfigured()) {
-                    ctx.status(503).json(Map.of(
-                            "error", "Password reset email is not configured. Configure SMTP first."));
-                    return;
-                }
-                auth.requestPasswordReset(req.email()).ifPresent(link -> {
-                    try {
-                        resetMailer.sendResetLink(link.email(), link.token());
-                    } catch (RuntimeException ex) {
-                        LOGGER.error("Unable to deliver password reset email", ex);
-                    }
-                });
-                ctx.status(202).json(Map.of("message",
-                        "If an active account matches that email, reset instructions will be sent."));
+                ctx.status(202).json(resets.request(req.email(), baseUrl(ctx)));
+            } catch (RuntimeException ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
+        // Admin-assisted reset: works without email; the admin sends the link to the user themselves.
+        app.post("/api/admin/users/{id}/reset-link", ctx -> {
+            try {
+                ctx.json(resets.issueForUser(Integer.parseInt(ctx.pathParam("id")), baseUrl(ctx)));
+            } catch (NumberFormatException ex) {
+                ErrorMapper.handle(ctx, new IllegalArgumentException("Invalid user"));
             } catch (RuntimeException ex) {
                 ErrorMapper.handle(ctx, ex);
             }

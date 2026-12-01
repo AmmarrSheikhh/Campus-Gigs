@@ -22,6 +22,20 @@ import com.campusgigs.service.DisputeCenterService;
 import com.campusgigs.dao.jdbc.DisputeViewDAO;
 import com.campusgigs.dao.jdbc.TaskCardDAO;
 import com.campusgigs.dao.jdbc.ReviewDAO;
+import com.campusgigs.dao.jdbc.AdminDAO;
+import com.campusgigs.dao.jdbc.ClientReviewDAO;
+import com.campusgigs.dao.jdbc.MessageDAO;
+import com.campusgigs.service.ClientReviewService;
+import com.campusgigs.service.MessageService;
+import com.campusgigs.service.ProfilePhotoService;
+import com.campusgigs.service.PasswordResetService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.campusgigs.service.TransactionAdminService;
+import com.campusgigs.dao.jdbc.ProfilePhotoDAO;
+import com.campusgigs.dao.jdbc.TransactionDAO;
 import com.campusgigs.service.PortfolioService;
 import com.campusgigs.service.AdminActivityService;
 import com.campusgigs.service.DisputeService;
@@ -42,6 +56,8 @@ import io.javalin.Javalin;
 import io.javalin.json.JavalinJackson;
 
 public final class App {
+    private static final Logger LOGGER = LoggerFactory.getLogger(App.class);
+
     public static void main(String[] args) {
         HibernateUtil.getSessionFactory();
         SchemaBootstrap.ensureSupportTables(
@@ -58,7 +74,8 @@ public final class App {
                 "ADMIN-001");
         AuthService auth = new AuthService(users, passwords, new PasswordResetTokenDAO());
         ProfileService profiles = new ProfileService(users, skills);
-        AdminService admin = new AdminService(users);
+        NotificationService notifications = new NotificationService(new NotificationDAO());
+        AdminService admin = new AdminService(users, new AdminDAO(), notifications);
         LedgerDAO ledger = new LedgerDAO();
         AdminActivityService activity = new AdminActivityService(users,
                 new GigActivityDAO(JDBCConnectionManager::getUncheckedConnection), ledger);
@@ -71,7 +88,6 @@ public final class App {
         LedgerService ledgerService = new LedgerService(ledger);
         SnapshotService snapshotService = new SnapshotService(
                 disputes, ledger, new SnapshotSerializer());
-        NotificationService notifications = new NotificationService(new NotificationDAO());
         GigService gigService = new GigService(users, new GigDAO(),
                 new ApplicationDAO(), escrowService, notifications, new HireRequestDAO());
 
@@ -91,11 +107,25 @@ public final class App {
         app.get("/admin", ctx -> ctx.redirect("/admin.html"));
 
         AuthGuard.register(app, users);
-        new AuthController(app, auth, users, SmtpPasswordResetMailer.fromEnvironmentWithLocalFallback());
+        SmtpPasswordResetMailer mailer = SmtpPasswordResetMailer.fromEnvironment();
+        String publicUrl = System.getenv("CAMPUS_GIGS_PUBLIC_URL");
+        if (!mailer.isConfigured()) {
+            LOGGER.warn("SMTP is not configured: 'Forgot password' requests notify administrators instead of emailing.");
+        } else if (publicUrl == null || publicUrl.isBlank()) {
+            LOGGER.warn("CAMPUS_GIGS_PUBLIC_URL is not set: reset emails are only sent on localhost; "
+                    + "elsewhere administrators are notified instead.");
+        }
+        ExecutorService mailQueue = Executors.newSingleThreadExecutor(r -> {
+            Thread thread = new Thread(r, "reset-mailer");
+            thread.setDaemon(true);
+            return thread;
+        });
+        new AuthController(app, auth, users,
+                new PasswordResetService(auth, mailer, users, notifications, publicUrl, mailQueue));
         new ProfileController(app, profiles);
         new AdminController(app, admin, activity);
         new EscrowController(app, ledgerService);
-        new DisputeController(app, disputeService, snapshotService, disputes,
+        new DisputeController(app, disputeService, snapshotService,
                 new DisputeCenterService(disputeService, new DisputeViewDAO(), new GigDAO(),
                         users, notifications));
         new GigController(app, gigService);
@@ -103,6 +133,12 @@ public final class App {
                 new PortfolioDAO(), new ReviewDAO(), notifications));
         new NotificationController(app, notifications);
         new BoardController(app, new BoardService(users, new GigDAO(), new TaskCardDAO(), notifications));
+        new MessageController(app, new MessageService(users, new MessageDAO()));
+        AdminController.registerTransactions(app,
+                new TransactionAdminService(new TransactionDAO(), notifications));
+        new ProfilePhotoController(app, new ProfilePhotoService(users, new ProfilePhotoDAO()));
+        new ClientReviewController(app, new ClientReviewService(users, new GigDAO(),
+                new ClientReviewDAO(), notifications));
 
         Runtime.getRuntime().addShutdownHook(new Thread(HibernateUtil::shutdown));
     }

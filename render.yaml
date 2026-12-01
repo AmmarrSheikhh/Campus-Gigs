@@ -1,0 +1,28 @@
+# Render Blueprint: runs the Campus Gigs Java API (Docker) that the Vercel site proxies /api/* to.
+# Render dashboard → New → Blueprint → pick this repo. You'll be asked for every "sync: false" value.
+services:
+  - type: web
+    name: campus-gigs-api
+    runtime: docker
+    plan: free
+    dockerContext: ./campusgigs
+    dockerfilePath: ./campusgigs/Dockerfile
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      # Neon → Connection details → choose the direct (NOT "-pooler") host, then:
+      #   jdbc:postgresql://<ep-...>.neon.tech/<database>?sslmode=require
+      - key: CAMPUS_GIGS_DB_URL
+        sync: false
+      - key: CAMPUS_GIGS_DB_USER
+        sync: false
+      - key: CAMPUS_GIGS_DB_PASSWORD
+        sync: false
+      # Set these before the first start: the admin account is created once with them.
+      - key: CAMPUS_GIGS_ADMIN_EMAIL
+        sync: false
+      - key: CAMPUS_GIGS_ADMIN_PASSWORD
+        sync: false
+      # Your Vercel address, e.g. https://campus-gigs.vercel.app (used in password reset links)
+      - key: CAMPUS_GIGS_PUBLIC_URL
+        sync: false

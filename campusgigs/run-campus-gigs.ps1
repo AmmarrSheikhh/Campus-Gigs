@@ -22,6 +22,20 @@ if ($listener) {
     exit 1
 }
 
+# Windows only hands saved (User/Machine) variables to programs started after they were saved,
+# so a terminal opened earlier (e.g. inside VS Code) may not see them. Read them directly.
+foreach ($name in 'CAMPUS_GIGS_DB_URL', 'CAMPUS_GIGS_DB_USER', 'CAMPUS_GIGS_DB_PASSWORD') {
+    if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name, 'Process'))) {
+        foreach ($scope in 'User', 'Machine') {
+            $saved = [Environment]::GetEnvironmentVariable($name, $scope)
+            if (-not [string]::IsNullOrWhiteSpace($saved)) {
+                [Environment]::SetEnvironmentVariable($name, $saved, 'Process')
+                break
+            }
+        }
+    }
+}
+
 if ([string]::IsNullOrWhiteSpace($env:CAMPUS_GIGS_DB_URL)) {
     $env:CAMPUS_GIGS_DB_URL = 'jdbc:postgresql://localhost:5432/campusgigs'
 }
@@ -58,7 +72,9 @@ $ready = $false
 while ((Get-Date) -lt $startupDeadline) {
     $javaProcess.Refresh()
     if ($javaProcess.HasExited) {
-        Write-Error "Campus Gigs exited during startup (code $($javaProcess.ExitCode)). Check the PostgreSQL login and startup output above."
+        Write-Error ("Campus Gigs exited during startup (code $($javaProcess.ExitCode)). Check the PostgreSQL login and startup output above. " +
+            "If it says 'password authentication failed', the password is for the 'campusgigs' database user " +
+            "(saved as CAMPUS_GIGS_DB_PASSWORD), not the 'postgres' superuser.")
         exit $javaProcess.ExitCode
     }
 

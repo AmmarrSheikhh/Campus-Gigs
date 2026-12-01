@@ -69,13 +69,31 @@ public class AuthService {
         if (DEMO_ONLY_EMAILS.contains(normalizedEmail)) return Optional.empty();
         User user = users.findByEmail(normalizedEmail);
         if (user == null || !user.isActive()) return Optional.empty();
+        return Optional.of(issue(user));
+    }
 
+    /** An administrator creates a one-time reset link for a user (used when email isn't set up). */
+    public ResetLink issueResetLink(int userId) {
+        User user = users.findById(userId);
+        if (user == null) throw new java.util.NoSuchElementException("User not found");
+        if (!user.isActive()) throw new IllegalStateException("Reactivate this account before resetting its password");
+        if (DEMO_ONLY_EMAILS.contains(normalizeEmail(user.getEmail()))) {
+            throw new IllegalStateException("Demo accounts can't be reset");
+        }
+        return issue(user);
+    }
+
+    private ResetLink issue(User user) {
         byte[] tokenBytes = new byte[32];
         secureRandom.nextBytes(tokenBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
         resetTokens.replaceForUser(user.getUserId(), hashToken(token),
                 Instant.now().plus(RESET_TOKEN_LIFETIME));
-        return Optional.of(new ResetLink(user.getEmail(), token));
+        return new ResetLink(user.getUserId(), user.getFullName(), user.getEmail(), token);
+    }
+
+    public static long resetLinkMinutes() {
+        return RESET_TOKEN_LIFETIME.toMinutes();
     }
 
     public void completePasswordReset(String token, String newPassword) {
@@ -115,5 +133,5 @@ public class AuthService {
         }
     }
 
-    public record ResetLink(String email, String token) {}
+    public record ResetLink(int userId, String fullName, String email, String token) {}
 }

@@ -29,7 +29,7 @@ class EscrowTransactionDAOTest {
             statement.execute("CREATE TABLE GIG_SKILLS (gig_id INT, skill_id INT)");
             statement.execute("CREATE TABLE ESCROW_TRANSACTIONS (transaction_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, gig_id INT UNIQUE, client_id INT, freelancer_id INT, amount_tokens DECIMAL(12,2), status VARCHAR(20), created_at TIMESTAMP, updated_at TIMESTAMP)");
             statement.execute("CREATE TABLE LEDGER_ENTRIES (entry_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, gig_id INT, user_id INT, type VARCHAR(20), amount DECIMAL(12,2), balance_after DECIMAL(12,2), created_at TIMESTAMP)");
-            statement.execute("CREATE TABLE DISPUTES (dispute_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, gig_id INT, raised_by_user_id INT, reason VARCHAR(4000), status VARCHAR(20), resolution_notes VARCHAR(4000), resolved_by_admin_id INT, created_at TIMESTAMP, resolved_at TIMESTAMP)");
+            statement.execute("CREATE TABLE DISPUTES (dispute_id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, gig_id INT, raised_by_user_id INT, reason VARCHAR(4000), status VARCHAR(20), resolution_notes VARCHAR(4000), resolved_by_admin_id INT, created_at TIMESTAMP, resolved_at TIMESTAMP, resolution_type VARCHAR(10), freelancer_amount DECIMAL(12,2), client_amount DECIMAL(12,2))");
             statement.execute("INSERT INTO USERS (user_id, token_balance, account_status) VALUES (1, 1000.00, 'ACTIVE')");
             statement.execute("INSERT INTO USERS (user_id, token_balance, account_status) VALUES (2, 0.00, 'ACTIVE')");
         }
@@ -118,6 +118,15 @@ class EscrowTransactionDAOTest {
         assertEquals(new BigDecimal("1030.00"), balance(1));
         assertEquals(new BigDecimal("70.00"), balance(2));
         assertEquals("COMPLETED", gigStatus(1));
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT resolution_type, freelancer_amount, client_amount FROM DISPUTES WHERE status = 'RESOLVED'")) {
+            try (ResultSet result = statement.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals("SPLIT", result.getString(1));
+                assertEquals(new BigDecimal("70.00"), result.getBigDecimal(2).setScale(2));
+                assertEquals(new BigDecimal("30.00"), result.getBigDecimal(3).setScale(2));
+            }
+        }
     }
 
     @Test

@@ -1,22 +1,33 @@
 import { api } from "../model/api.js";
 import { guard, toast, el, openModal, confirmAction, filterBar, feedStatus, chip, money, relativeDeadline, localIso, initials,
   ratingLine, projectCard, reviewItem, completedGigItem, section,
-  mountNotifications, openBoard, renderPayments, renderDisputes, openDispute, statusLabel } from "./dashboard.js";
+  mountNotifications, openBoard, renderPayments, renderDisputes, openDispute, statusLabel,
+  openClientProfile, clientRatingText, stars, avatar, mountProfileChip, openPhotoEditor } from "./dashboard.js";
+import { renderMessages, mountChatBadge } from "./chat.js";
 
 let gigs=[];let me=null;let skills=[];
+let clientRatings=new Map();let ratedGigs=new Set();let chatTarget=null;
+const chatBadge=mountChatBadge(document.querySelector('[data-view="messages"]'));
+function messageUser(userId,fullName,role){chatTarget={userId,fullName,role};show("messages")}
+function viewClient(clientId){openClientProfile(clientId,{onMessage:c=>messageUser(c.clientId,c.fullName,"CLIENT")})}
+function shortRating(clientId){const r=clientRatings.get(clientId);return r?`Client ${stars(r.rating)} ${Number(r.rating).toFixed(1)} (${r.reviewCount})`:"New client"}
 const content=document.querySelector("#view-content");
 const title=document.querySelector("#view-title");
 
 async function load(view){
   try{
     gigs=(await guard("freelancer")).filter(g=>g.status!=="CANCELLED");
-    [me,skills,window.ledger,window.profile]=await Promise.all([
+    let ratings,rated;
+    [me,skills,window.ledger,window.profile,ratings,rated]=await Promise.all([
       api("/api/me").catch(()=>null),
       api("/api/skills").catch(()=>[]),
       api("/api/ledger/me").catch(()=>[]),
-      api("/api/freelancer/profile").catch(()=>({bio:"",hourlyRate:0,skills:[]}))
+      api("/api/freelancer/profile").catch(()=>({bio:"",hourlyRate:0,skills:[]})),
+      api("/api/clients/ratings").catch(()=>[]),
+      api("/api/freelancer/client-reviews").catch(()=>[])
     ]);
-    if(me)document.querySelector("[data-wallet]").textContent=`${money(me.tokenBalance)} tokens`;
+    clientRatings=new Map(ratings.map(r=>[r.clientId,r]));ratedGigs=new Set(rated);
+    if(me){document.querySelector("[data-wallet]").textContent=`${money(me.tokenBalance)} tokens`;mountProfileChip(me)}
     show(view||document.querySelector(".dash-nav button.active")?.dataset.view||"home");
   }catch(ex){toast(ex.message)}
 }
@@ -67,11 +78,13 @@ function gigCard(g,applied,index){
   const top=el("div","feed-card-top");
   top.append(el("span","feed-reward",`${money(g.budget)} tokens`),el("span","feed-due"+(relativeDeadline(g.deadline).startsWith("Due in")?"":" urgent"),relativeDeadline(g.deadline)));
   const body=el("div","feed-card-body");
-  body.append(el("h3","",g.title),el("p","",g.description||"No description provided."));
+  body.append(el("h3","",g.title),el("p","",g.description||"No description provided."),el("span","feed-meta",`Posted ${String(g.createdAt||"").slice(0,10)}`));
   const tags=el("div","chips");(g.skills||[]).forEach(s=>tags.append(chip(s.name||s.skillName)));
   if(!tags.children.length)tags.append(chip("Any skill","muted"));
   const foot=el("div","feed-card-foot");
-  foot.append(el("span","feed-meta",`Posted ${String(g.createdAt||"").slice(0,10)}`));
+  const client=el("button","small-button",shortRating(g.clientId));client.type="button";
+  client.title="See what other freelancers say about this client";client.onclick=()=>viewClient(g.clientId);
+  foot.append(client);
   const apply=el("button","feed-action",applied?"Applied ✓":"Apply");apply.type="button";
   if(applied)apply.disabled=true;
   apply.onclick=async()=>{
@@ -108,7 +121,9 @@ function renderProfile(){
   const p=panel();p.append(el("div","panel-head","PLAYER PROFILE"));
   const grid=el("div","profile-grid");
   const pc=el("div","profile-card");
-  pc.append(el("div","avatar",initials(me?.fullName)),el("h3","",me?.fullName||"Freelancer"),el("p","",profile.bio||"No bio yet. Clients see this on the talent list."),el("p","feed-meta",`Rate: ${money(profile.hourlyRate)} tokens / hr`));
+  const photo=el("button","small-button","Change photo");photo.type="button";photo.style.marginTop="10px";
+  photo.onclick=()=>openPhotoEditor(me,{onChange:()=>{mountProfileChip(me);renderProfile()}});
+  pc.append(me?avatar(me.userId,me.fullName,"avatar"):el("div","avatar","?"),photo,el("h3","",me?.fullName||"Freelancer"),el("p","",profile.bio||"No bio yet. Clients see this on the talent list."),el("p","feed-meta",`Rate: ${money(profile.hourlyRate)} tokens / hr`));
   const edit=el("button","primary","Edit profile");edit.type="button";edit.style.marginTop="12px";
   edit.onclick=async()=>{
     const d=await openModal("Edit profile",[
@@ -196,9 +211,12 @@ async function renderApps(){
     if(!requests.length)req.append(emptyFeed("No hire requests right now. Clients can invite you from the talent list."));
     requests.forEach(r=>{
       const row=el("div","gig-row");
-      const who=el("div","gig-summary");who.append(el("h3","",r.gigTitle),el("p","",`${r.clientName} wants to hire you · ${relativeDeadline(r.deadline)}`));
+      const who=el("div","gig-summary");who.append(el("h3","",r.gigTitle),el("p","",`${r.clientName} wants to hire you · ${relativeDeadline(r.deadline)}`),el("p","",clientRatingText(clientRatings.get(r.clientId))));
       row.append(who,el("p","",`${money(r.budget)} TOKENS`),el("span","status OPEN","REQUEST"));
       const actions=el("div","row-actions");
+      const client=el("button","","CLIENT");client.onclick=()=>viewClient(r.clientId);
+      const msg=el("button","","MESSAGE");msg.onclick=()=>messageUser(r.clientId,r.clientName,"CLIENT");
+      actions.append(client,msg);
       const accept=el("button","","ACCEPT");
       accept.onclick=async()=>{if(!await confirmAction("Accept this gig?",`You'll be assigned to "${r.gigTitle}" for ${money(r.budget)} tokens and it moves to Active quest.`,"Accept gig"))return;try{await api(`/api/freelancer/hire-requests/${r.requestId}/accept`,{method:"POST"});toast("Gig accepted. It's in Active quest now");await load("active")}catch(e){toast(e.message);renderApps()}};
       const decline=el("button","","DECLINE");
@@ -227,6 +245,7 @@ function renderActive(){
     row.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&e.target===row){e.preventDefault();openBoard(g.gigId)}};
     const actions=el("div","row-actions");
     const board=el("button","","BOARD");board.onclick=()=>openBoard(g.gigId);actions.append(board);
+    const msg=el("button","","MESSAGE CLIENT");msg.onclick=()=>messageUser(g.clientId,"Your client","CLIENT");actions.append(msg);
     if(["IN_PROGRESS","SUBMITTED"].includes(g.status)){
       const dispute=el("button","","DISPUTE");dispute.onclick=()=>openDispute(g,()=>load("active"));actions.append(dispute);
     }
@@ -243,14 +262,44 @@ function renderActive(){
     row.append(actions);p.append(row);
   });
   content.append(p);
+
+  // Completed gigs: rate the client (like clients rate freelancers).
+  const done=panel();done.append(el("div","panel-head","COMPLETED · RATE YOUR CLIENTS"));
+  const completed=gigs.filter(g=>g.status==="COMPLETED"&&me&&g.assignedFreelancerId===me.userId);
+  if(!completed.length)done.append(emptyFeed("Once a client approves your work, you can rate them here."));
+  completed.forEach(g=>{
+    const row=el("div","gig-row");
+    const summary=el("div","gig-summary");summary.append(el("h3","",g.title),el("p","",shortRating(g.clientId)));
+    row.append(summary,el("p","",`${money(g.budget)} TOKENS`),el("span","status COMPLETED","PAID"));
+    const actions=el("div","row-actions");
+    const client=el("button","","CLIENT");client.onclick=()=>viewClient(g.clientId);actions.append(client);
+    if(ratedGigs.has(g.gigId))actions.append(el("span","status COMPLETED","RATED ✓"));
+    else{const rate=el("button","","RATE CLIENT");rate.onclick=()=>rateClient(g);actions.append(rate)}
+    row.append(actions);done.append(row);
+  });
+  content.append(done);
+}
+async function rateClient(g){
+  const d=await openModal(`Rate the client: ${g.title}`,[
+    {name:"rating",label:"Rating",tag:"select",options:[5,4,3,2,1].map(n=>({value:n,label:`${"★".repeat(n)}${"☆".repeat(5-n)}  ${n}/5`}))},
+    {name:"comment",label:"Comment (optional)",tag:"textarea",placeholder:"Clear brief? Responsive? Fair to work with?",required:false}
+  ],"Review rating");
+  if(!d)return;
+  if(!await confirmAction("Post this rating?",`You're giving the client ${d.rating}/5 for "${g.title}". Other freelancers see it on the client's gigs (your name isn't shown). It can't be edited later.`,"Post rating"))return;
+  try{await api(`/api/freelancer/gigs/${g.gigId}/client-review`,{method:"POST",body:JSON.stringify({rating:Number(d.rating),comment:d.comment})});toast("Thanks! Client rated");await load("active")}catch(e){toast(e.message)}
 }
 function renderPaymentsView(){
   title.textContent="Payments.";content.replaceChildren();
   renderPayments(content,gigs.filter(g=>me&&g.assignedFreelancerId===me.userId),{role:"freelancer"});
 }
 function renderDisputesView(){title.textContent="Disputes.";content.replaceChildren();renderDisputes(content)}
+function renderMessagesView(){
+  title.textContent="Messages.";content.replaceChildren();
+  const startWith=chatTarget;chatTarget=null;
+  renderMessages(content,{startWith,onRead:()=>chatBadge.refresh()});
+}
 
-const views={home:renderHome,profile:renderProfile,projects:renderProjects,applications:renderApps,active:renderActive,payments:renderPaymentsView,disputes:renderDisputesView};
+const views={home:renderHome,profile:renderProfile,projects:renderProjects,applications:renderApps,active:renderActive,payments:renderPaymentsView,disputes:renderDisputesView,messages:renderMessagesView};
 function show(view){
   document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===view));
   (views[view]||renderHome)();
@@ -259,8 +308,8 @@ document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>show(b.dataset
 document.querySelector("#view-gigs").onclick=()=>show("home");
 document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{method:"POST"});location.assign("/")};
 mountNotifications(async n=>{
-  const target={HIRE_REQUEST:"applications",HIRED:"active",BOARD_CARD:"active",WORK_APPROVED:"payments",NEW_REVIEW:"projects",
-    DISPUTE_OPENED:"disputes",DISPUTE_RESOLVED:"disputes",DISPUTE_ESCALATED:"disputes"}[n.type]||"home";
+  const target={HIRE_REQUEST:"applications",HIRED:"active",BOARD_CARD:"active",WORK_APPROVED:"active",NEW_REVIEW:"projects",
+    DISPUTE_OPENED:"disputes",DISPUTE_RESOLVED:"disputes",DISPUTE_ESCALATED:"disputes",GIG_REMOVED:"active",PAYMENT_UPDATED:"payments"}[n.type]||"home";
   await load(target);
   if(n.type==="BOARD_CARD"&&n.gigId)openBoard(n.gigId);
 });

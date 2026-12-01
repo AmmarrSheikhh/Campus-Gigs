@@ -109,6 +109,24 @@ $env:CAMPUS_GIGS_DB_PASSWORD="ChangeMe!123"
 
 Hosted databases usually need SSL, e.g. `jdbc:postgresql://<host>:5432/<db>?sslmode=require`.
 
+### Forgot password
+
+To email reset links, set all of:
+
+```text
+CAMPUS_GIGS_PUBLIC_URL=https://your-site.example     (the address users open; required for emails)
+CAMPUS_GIGS_SMTP_HOST=smtp.gmail.com
+CAMPUS_GIGS_SMTP_PORT=587                             (465 switches to SSL automatically)
+CAMPUS_GIGS_SMTP_USERNAME=you@example.com
+CAMPUS_GIGS_SMTP_PASSWORD=<app password>
+CAMPUS_GIGS_SMTP_FROM=you@example.com                 (optional, defaults to the username)
+```
+
+Without these, "Forgot password" still works: every administrator gets a notification and can create a
+one-time link from **Users → Reset password**, then send it to the user. Reset links are never built from
+the request's Host header on a public site (that would allow password-reset poisoning). Links expire after
+30 minutes and work once.
+
 The HTTP port comes from `PORT` (default `7070`).
 
 ## Docker
@@ -217,8 +235,35 @@ The authenticated session determines the acting user; request bodies cannot choo
 - `GET /api/admin/users`
 - `GET /api/admin/users/{id}/activity`
 - `PATCH /api/admin/users/{id}/status`
+- `DELETE /api/admin/users/{id}` — accounts with no history are deleted; accounts with gigs or payments are anonymised ("Deleted user", status `DELETED`) so the other party's ledger stays intact. Refused while the user has active gigs.
+- `GET /api/admin/gigs?scope=ACTIVE|ALL|<status>&q=` — platform-wide gig list
+- `POST /api/admin/gigs/{id}/remove` — body `{"reason":"..."}`; cancels an open / in-progress / submitted gig, refunds held escrow to the client and notifies both parties (disputed gigs go through Disputes)
 
 The admin user list uses a response DTO and does not expose password hashes. Activity history returns `gigs` and `transactions` arrays for the selected user.
+
+### Transactions (escrow payments)
+
+- `GET /api/admin/transactions?status=ALL|HELD|FROZEN|RELEASED|REFUNDED|SPLIT&q=`
+- `GET /api/admin/transactions/{id}` — parties, every ledger movement for the gig, and the admin change log
+- `POST /api/admin/transactions/{id}/status` — body `{"status":"...","reason":"..."}`. HELD → RELEASED / REFUNDED / FROZEN (freezing opens an admin dispute); FROZEN → HELD (dismisses the dispute). Settled payments cannot change. Each change moves balances, writes the ledger, and is recorded in `ESCROW_STATUS_CHANGES`.
+- `POST /api/admin/users/{id}/reset-link` — one-time password reset link for a user
+
+### Profile photos
+
+- `PUT /api/me/photo` — body `{"image":"data:image/jpeg;base64,..."}` (JPG/PNG/WebP, max 400 KB; the browser crops and shrinks it first)
+- `DELETE /api/me/photo`, `GET /api/users/photos` (who has one), `GET /api/users/{id}/photo`
+
+### Chat
+
+- `GET /api/messages/conversations`, `GET /api/messages/contacts`, `GET /api/messages/unread`
+- `GET /api/messages/with/{userId}` — thread (marks it read), `POST /api/messages/with/{userId}` — body `{"body":"..."}`
+
+Clients and freelancers can message each other; anyone can message an administrator.
+
+### Client ratings
+
+- `POST /api/freelancer/gigs/{gigId}/client-review` — the hired freelancer rates the client (1–5) once the gig is completed
+- `GET /api/freelancer/client-reviews`, `GET /api/clients/ratings`, `GET /api/clients/{clientId}/profile`
 
 ### Ledger
 
@@ -228,13 +273,15 @@ The admin user list uses a response DTO and does not expose password hashes. Act
 ### Disputes
 
 - `POST /api/gigs/{id}/dispute`
-- `GET /api/admin/disputes`
-- `POST /api/admin/disputes/{id}/resolve`
+- `GET /api/admin/disputes` — open queue with both parties, contract and work progress
+- `GET /api/admin/disputes/history` — resolved disputes with outcome and amounts
+- `GET /api/admin/disputes/{id}`
+- `POST /api/admin/disputes/{id}/resolve` — a dispute raised by the client can be refunded or split; one raised by the freelancer can be released or split
 
 ### Snapshots
 
 - `POST /api/admin/snapshot/export`
-- `POST /api/admin/snapshot/restore`
+- `POST /api/admin/snapshot/restore` — reads and validates a snapshot file and returns its contents; it does not change live data
 
 ## Financial rules
 

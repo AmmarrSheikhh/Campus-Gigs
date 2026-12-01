@@ -234,10 +234,14 @@ public class EscrowTransactionDAO implements EscrowRepository {
                         clientId, gigId, allocation.clientAmount(), LocalDateTime.now()),
                         "Client override ledger entry failed");
             }
+            // Outcome columns feed the admin's resolved-dispute history.
             require(exec(connection,
-                    "UPDATE DISPUTES SET status = 'RESOLVED', resolution_notes = ?, resolved_by_admin_id = ?, resolved_at = ? " +
+                    "UPDATE DISPUTES SET status = 'RESOLVED', resolution_notes = ?, resolved_by_admin_id = ?, resolved_at = ?, " +
+                            "resolution_type = ?, freelancer_amount = ?, client_amount = ? " +
                             "WHERE dispute_id = ? AND status = 'OPEN'",
-                    notes, adminId, LocalDateTime.now(), disputeId),
+                    notes, adminId, LocalDateTime.now(),
+                    strategyCode.trim().toUpperCase(java.util.Locale.ROOT),
+                    allocation.freelancerAmount(), allocation.clientAmount(), disputeId),
                     "Dispute could not be resolved");
         });
     }

@@ -9,50 +9,40 @@ import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Properties;
 import java.util.Map;
+import java.util.Properties;
 
+/**
+ * Sends reset links over SMTP. Configure CAMPUS_GIGS_SMTP_HOST, _PORT, _USERNAME, _PASSWORD and
+ * optionally _FROM (defaults to the username) and _SSL (defaults to true for port 465).
+ */
 public final class SmtpPasswordResetMailer implements PasswordResetMailer {
     private final String host;
     private final int port;
     private final String username;
     private final String password;
     private final String fromAddress;
-    private final String publicUrl;
     private final boolean useSsl;
 
-    private SmtpPasswordResetMailer(Map<String, String> environment) {
+    SmtpPasswordResetMailer(Map<String, String> environment) {
         host = environment.getOrDefault("CAMPUS_GIGS_SMTP_HOST", "").trim();
         username = environment.getOrDefault("CAMPUS_GIGS_SMTP_USERNAME", "").trim();
         password = environment.getOrDefault("CAMPUS_GIGS_SMTP_PASSWORD", "");
-        fromAddress = environment.getOrDefault("CAMPUS_GIGS_SMTP_FROM", "").trim();
-        publicUrl = environment.getOrDefault(
-                "CAMPUS_GIGS_PUBLIC_URL", "http://localhost:7070").replaceAll("/+$", "");
-        useSsl = Boolean.parseBoolean(environment.getOrDefault(
-                "CAMPUS_GIGS_SMTP_SSL", "false"));
+        String from = environment.getOrDefault("CAMPUS_GIGS_SMTP_FROM", "").trim();
+        fromAddress = from.isEmpty() ? username : from;
         try {
-            port = Integer.parseInt(environment.getOrDefault(
-                    "CAMPUS_GIGS_SMTP_PORT", "587"));
+            port = Integer.parseInt(environment.getOrDefault("CAMPUS_GIGS_SMTP_PORT", "587").trim());
         } catch (NumberFormatException ex) {
             throw new IllegalArgumentException("CAMPUS_GIGS_SMTP_PORT must be a number", ex);
         }
+        String ssl = environment.get("CAMPUS_GIGS_SMTP_SSL");
+        // Port 465 is implicit TLS (e.g. Gmail); 587 uses STARTTLS.
+        useSsl = ssl == null || ssl.isBlank() ? port == 465 : Boolean.parseBoolean(ssl.trim());
     }
 
     public static SmtpPasswordResetMailer fromEnvironment() {
         return new SmtpPasswordResetMailer(System.getenv());
-    }
-
-    /**
-     * Uses SMTP when configured. When it is not, and the app runs on localhost, falls back to
-     * printing reset links to the console so the feature works during local development.
-     */
-    public static PasswordResetMailer fromEnvironmentWithLocalFallback() {
-        SmtpPasswordResetMailer smtp = fromEnvironment();
-        if (smtp.isConfigured()) return smtp;
-        boolean local = smtp.publicUrl.matches("^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$");
-        return local ? new ConsolePasswordResetMailer(smtp.publicUrl) : smtp;
     }
 
     @Override
@@ -62,7 +52,7 @@ public final class SmtpPasswordResetMailer implements PasswordResetMailer {
     }
 
     @Override
-    public void sendResetLink(String recipient, String token) {
+    public void sendResetLink(String recipient, String resetUrl) {
         if (!isConfigured()) {
             throw new IllegalStateException("Password reset email is not configured");
         }
@@ -73,6 +63,7 @@ public final class SmtpPasswordResetMailer implements PasswordResetMailer {
         properties.put("mail.smtp.auth", "true");
         properties.put("mail.smtp.ssl.enable", Boolean.toString(useSsl));
         properties.put("mail.smtp.starttls.enable", Boolean.toString(!useSsl));
+        properties.put("mail.smtp.starttls.required", Boolean.toString(!useSsl));
         properties.put("mail.smtp.connectiontimeout", "10000");
         properties.put("mail.smtp.timeout", "10000");
         properties.put("mail.smtp.writetimeout", "10000");
@@ -82,22 +73,18 @@ public final class SmtpPasswordResetMailer implements PasswordResetMailer {
                 return new PasswordAuthentication(username, password);
             }
         };
-
-        String resetUrl = publicUrl + "/reset-password.html?token="
-                + URLEncoder.encode(token, StandardCharsets.UTF_8);
         try {
             Session session = Session.getInstance(properties, authenticator);
             MimeMessage message = new MimeMessage(session);
-            message.setFrom(new InternetAddress(fromAddress));
-            message.setRecipients(Message.RecipientType.TO,
-                    InternetAddress.parse(recipient, false));
+            message.setFrom(new InternetAddress(fromAddress, "Campus Gigs", StandardCharsets.UTF_8.name()));
+            message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(recipient, false));
             message.setSubject("Reset your Campus Gigs password", StandardCharsets.UTF_8.name());
             message.setText("A password reset was requested for your Campus Gigs account.\n\n"
                     + "Use this link within 30 minutes:\n" + resetUrl + "\n\n"
-                    + "If you did not request this, you can ignore this email.",
+                    + "If you did not request this, you can ignore this email. Your password stays the same.",
                     StandardCharsets.UTF_8.name());
             Transport.send(message);
-        } catch (MessagingException ex) {
+        } catch (MessagingException | java.io.UnsupportedEncodingException ex) {
             throw new IllegalStateException("Unable to send password reset email", ex);
         }
     }

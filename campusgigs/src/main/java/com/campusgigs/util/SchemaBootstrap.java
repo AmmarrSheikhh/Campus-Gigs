@@ -36,12 +36,18 @@ public final class SchemaBootstrap {
             return;
         }
         try (Connection connection = connections.get()) {
+            int failed = 0;
+            // One failing statement (e.g. missing ALTER privilege) must not skip the rest.
             for (String sql : statements) {
                 try (PreparedStatement statement = connection.prepareStatement(sql)) {
                     statement.execute();
+                } catch (SQLException ex) {
+                    failed++;
+                    LOGGER.warn("Support table statement failed; run sql/migrations manually: {}",
+                            sql.lines().findFirst().orElse(sql), ex);
                 }
             }
-            LOGGER.info("Support tables are present ({} statements checked)", statements.size());
+            LOGGER.info("Support tables checked ({} statements, {} failed)", statements.size(), failed);
         } catch (SQLException | RuntimeException ex) {
             LOGGER.warn("Could not create support tables automatically. Run sql/migrations manually.", ex);
         }
