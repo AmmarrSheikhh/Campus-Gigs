@@ -1,342 +1,296 @@
 # Campus Gigs
 
-Campus Gigs is a student freelance marketplace with a Java 17/Javalin REST backend, Hibernate, JDBC financial transactions, PostgreSQL, and an HTML/CSS/JavaScript web frontend.
+**A student freelance marketplace with escrow-protected payments.**
 
-## Current implementation status
+Campus Gigs connects students who need work done (clients) with students who can do it (freelancers). A client posts a gig and its reward is locked in escrow, a freelancer is hired and delivers, and the tokens are released only when the client approves the work. If something goes wrong, either side can open a dispute and an administrator decides who gets paid.
 
-### Implemented
+---
 
-- User registration and login with PBKDF2 password hashing
-- `CLIENT`, `FREELANCER`, and `ADMINISTRATOR` role handling
-- `ACTIVE` and `SUSPENDED` account statuses
-- Freelancer profile and skill management
-- Administrator user listing and status management
-- Javalin REST controllers and session-based authentication
-- PostgreSQL schema for users, profiles, skills, gigs, applications, escrow, ledger, and disputes
-- Gig and application persistence, filtering, pagination, hiring, submission, and approval workflows
-- BigDecimal token and escrow values
-- Atomic JDBC escrow lock, refund, release, and dispute freeze operations
-- Append-only ledger read APIs
-- Release, refund, and split dispute resolution strategies
-- Binary activity snapshot export and restore
-- H2 PostgreSQL-mode test database support
-- Maven wrapper, executable JAR, JaCoCo coverage reporting, CI workflow, and GitHub release workflow
+## The problem it solves
 
-### Remaining work
+Campus projects usually happen in group chats: briefs get lost, deadlines are vague, and nobody is sure the other side will pay or deliver. Campus Gigs gives that work a clear structure and a guarantee:
 
-- Complete gig JavaScript and three.js frontend
-- Full real-PostgreSQL end-to-end demonstration
-- GitHub branch protection and final pull-request workflow
-- GitHub Release attachment and presentation diagrams
+- **Clients** know their money is only paid out for approved work.
+- **Freelancers** know the reward exists before they start, because it's already locked in escrow.
+- **Administrators** have the tools to resolve disputes fairly and keep every token accounted for.
 
-## Technology
+## Features
 
-- Java 17
-- Javalin 6
-- Hibernate ORM 6
-- PostgreSQL JDBC Driver
-- PostgreSQL 13+
-- H2 for local unit testing
-- JUnit 5 and Mockito
-- JaCoCo
-- Maven Shade
-- HTML, CSS, and JavaScript
+### Clients
+- Browse freelancers by skill, hourly rate and rating; view profiles, portfolios, resumes and reviews
+- Post gigs with a reward and a deadline; the reward is locked in escrow on posting
+- Review applications, hire a freelancer, or send a hire request to someone directly
+- Shared **To do / Doing / Done** task board for each hired gig
+- Approve submitted work to release payment, then rate the freelancer
+- **Buy tokens:** pay an administrator off-platform, then submit the payment reference for approval
+- Open disputes, chat with freelancers and admins, and see their own rating from freelancers
+
+### Freelancers
+- Browse open gigs with filters (skill, reward, deadline) and see each client's rating
+- Apply to gigs, accept or decline hire requests, and submit work
+- Profile with bio, hourly rate, skills, **profile photo**, **portfolio projects** and a **PDF resume** shown on their profile
+- Rate clients after a completed gig; payments view with contract details
+
+### Administrators
+- **Users:** suspend, reactivate or delete accounts; create password-reset links; approve password-change requests
+- **Gigs:** see every gig and remove ones that break the rules (escrow is refunded to the client)
+- **Transactions:** every escrow payment with its full token trail; release, refund, freeze or unfreeze, with an audit log
+- **Tokens:** every user's balance and escrowed tokens; approve token purchases; add or remove tokens with a reason
+- **Disputes:** full context (both parties, contract, work progress) and resolution by **release**, **refund** or **split**, plus a resolved-dispute history
+- **Snapshots:** download a point-in-time file of the ledger and open disputes for auditing
+
+### For everyone
+- Direct chat (client ↔ freelancer, anyone ↔ admin) with unread badges
+- In-app notifications
+- Forgot-password by email link, or by admin approval when email isn't configured
+
+## Workflow
+
+```text
+ Client posts gig ──► reward locked in escrow (HELD)
+        │
+ Freelancers apply ──► client hires one ──► work on the task board, chat
+        │
+ Freelancer submits work
+        │
+        ├─► Client approves ──► escrow RELEASED to freelancer ──► both leave ratings
+        │
+        └─► Either side disputes ──► escrow FROZEN ──► admin decides:
+                                      release · refund · split
+```
+
+Every token movement (lock, release, refund, dispute payout) is written to an append-only ledger.
+
+---
+
+## Technology stack
+
+| Area | Technology | Why |
+|---|---|---|
+| Language | **Java 17** | Records, text blocks, strong typing for money logic |
+| Web server | **Javalin 6** | Lightweight REST framework, simple to reason about |
+| JSON | **Jackson 2.18** | Serialises records and `java.time` types |
+| ORM | **Hibernate 6.6** | User, gig and application entities with inheritance |
+| Database access | **JDBC (PreparedStatement)** | Explicit, atomic transactions for anything that moves money |
+| Database | **PostgreSQL 16** (hosted on **Neon**) | Reliable relational store; H2 in PostgreSQL mode for tests |
+| Email | **Jakarta Mail** | Optional SMTP for password-reset links |
+| Frontend | **HTML, CSS, vanilla JavaScript (ES modules)** | No build step; served directly by the Java server |
+| Testing | **JUnit 5, Mockito, H2, JaCoCo** | Unit, DAO and integration tests with coverage reporting |
+| Build | **Maven** (wrapper included) + **Maven Shade** | One executable JAR |
+| Deployment | **Docker**, **Render** | The included `Dockerfile` builds and runs the JAR |
+
+---
+
+## Architecture
+
+The backend is split into strict layers. Each layer only talks to the one below it, and a test (`ArchitectureProofTest`) fails the build if database code appears outside the DAO and util packages.
+
+```text
+Browser (public/*.html, js/controller/*.js)
+        │  HTTP + JSON
+        ▼
+controller/   Routes, request parsing, status codes. AuthGuard checks the session and role.
+        ▼
+service/      Business rules and validation (who may do what, amounts, state transitions).
+        ▼
+dao/          Repository interfaces ─► dao/hibernate (entities) · dao/jdbc (atomic money operations)
+        ▼
+PostgreSQL
+```
+
+`model/` holds entities and records shared across layers; `util/` holds infrastructure (Hibernate setup, JDBC connections, password hashing, schema bootstrap).
+
+### Example data flow: a client posts a gig
+
+1. `client.js` sends `POST /api/client/gigs` with title, description, reward and deadline.
+2. `AuthGuard` confirms a signed-in **client** session; `GigController` parses the request.
+3. `GigService` validates the title, budget and deadline and checks the user is an active client.
+4. `EscrowPaymentService` calls `EscrowTransactionDAO.createGigWithEscrow`, which in **one database transaction**:
+   deducts the reward from the client's balance (only if it's high enough), inserts the gig and its skills,
+   creates a `HELD` escrow record and writes a `LOCK` ledger entry. Any failure rolls everything back.
+5. The new gig ID returns as JSON and the dashboard shows the gig with the updated wallet balance.
+
+### Design patterns
+
+| Pattern | Where | Why |
+|---|---|---|
+| **Strategy** | `ResolutionStrategy` with `ReleaseStrategy`, `RefundStrategy`, `SplitStrategy` | Each dispute outcome computes its own payout |
+| **Registry** | `ResolutionStrategyRegistry` | Picks a strategy by code; new outcomes plug in without changing callers |
+| **Factory** | `UserFactory` | Creates the right `Client`, `Freelancer` or `Administrator` from a role |
+| **Singleton** | `HibernateUtil` | One shared `SessionFactory` for the application |
+| **Repository / DAO** | `dao/*Repository` interfaces with Hibernate and JDBC implementations | Business code doesn't depend on how data is stored |
+| **Inheritance / polymorphism** | `User` → `Client`, `Freelancer`, `Administrator` | Role-specific behaviour such as `roleCode()` and `dashboardRoute()` |
+
+### SOLID in practice
+
+- **Single responsibility:** each service owns one area (`WalletService`, `MessageService`, `DisputeCenterService`, …).
+- **Open/closed:** a new dispute outcome is a new strategy class; existing code is unchanged.
+- **Liskov substitution:** any `User` subtype works wherever a `User` is expected.
+- **Interface segregation:** many small repository interfaces instead of one large DAO.
+- **Dependency inversion:** services depend on repository interfaces; `App.java` wires concrete classes through constructors, which is also what lets tests use fakes and Mockito mocks.
+
+### Financial rules
+
+- Money is `BigDecimal` in Java and `DECIMAL(12,2)` in the database; balances can never go below zero.
+- Every balance change runs in an atomic JDBC transaction with guarded `UPDATE`s that check affected row counts.
+- `LEDGER_ENTRIES` is insert-only. Admin wallet adjustments and escrow status changes have their own audit tables.
+
+---
 
 ## Project structure
 
 ```text
-src/main/java/com/campusgigs/
-  App.java
-  DataSeeder.java
-  controller/
-  service/
-  dao/
-  dao/hibernate/
-  dao/jdbc/
-  model/
-  util/
-src/main/resources/public/
-  index.html
-  css/
-  js/
-  vendor/
-sql/
-  schema-postgres.sql
-  seed-5000-gigs.sql
-  migrations/
-.github/workflows/ci.yml
+campusgigs/
+├── src/main/java/com/campusgigs/
+│   ├── App.java                 Wiring and startup
+│   ├── controller/              REST endpoints and AuthGuard
+│   ├── service/                 Business logic (+ service/dispute strategies)
+│   ├── dao/                     Repository interfaces
+│   │   ├── hibernate/           Hibernate implementations
+│   │   └── jdbc/                JDBC implementations (escrow, wallets, chat, …)
+│   ├── model/                   Entities and records
+│   └── util/                    Hibernate, JDBC, hashing, schema bootstrap
+├── src/main/resources/
+│   ├── public/                  Website: HTML, CSS, JavaScript
+│   ├── db/support-tables.sql    Tables created automatically at startup
+│   └── hibernate.cfg.xml
+├── src/test/java/               JUnit tests
+├── sql/
+│   ├── schema-postgres.sql      Full schema for a new database
+│   └── migrations/              Incremental changes for existing databases
+├── Dockerfile
+├── run-campus-gigs.cmd / .ps1   Windows launcher
+└── pom.xml
 ```
 
-## PostgreSQL setup
+---
 
-1. Install PostgreSQL 13 or newer (or use a hosted PostgreSQL database).
-2. Create a login role and the database:
+## Running locally
+
+### Prerequisites
+- **Java 17 or newer**
+- **PostgreSQL 13 or newer**
+
+### 1. Create the database
 
 ```sql
-CREATE ROLE campusgigs WITH LOGIN PASSWORD 'ChangeMe!123';
+CREATE ROLE campusgigs WITH LOGIN PASSWORD 'choose-a-password';
 CREATE DATABASE campusgigs OWNER campusgigs;
 ```
 
-3. Load the schema while connected to that database:
+Then load the schema once:
 
 ```bash
 psql -h localhost -U campusgigs -d campusgigs -f sql/schema-postgres.sql
 ```
 
-For an existing database created before these features, run the files in `sql/migrations/` instead.
-On PostgreSQL the app also creates the support tables (password reset tokens, portfolio, reviews,
-notifications, hire requests, task board) automatically at startup if they are missing.
+The remaining support tables (chat, reviews, tokens, photos, resumes, …) are created automatically when the app starts.
 
-Do not expose real database passwords in source files or commit them to Git.
+### 2. Configure and start
 
-## Environment configuration
+On **Windows**, double-click **`run-campus-gigs.cmd`**. It builds the app, starts it and opens the browser. It reads the database settings below from your environment (or asks for the password).
 
-Set these variables before running against PostgreSQL:
-
-```bat
-set CAMPUS_GIGS_DB_URL=jdbc:postgresql://localhost:5432/campusgigs
-set CAMPUS_GIGS_DB_USER=campusgigs
-set CAMPUS_GIGS_DB_PASSWORD=ChangeMe!123
-```
-
-PowerShell:
-
-```powershell
-$env:CAMPUS_GIGS_DB_URL="jdbc:postgresql://localhost:5432/campusgigs"
-$env:CAMPUS_GIGS_DB_USER="campusgigs"
-$env:CAMPUS_GIGS_DB_PASSWORD="ChangeMe!123"
-```
-
-Hosted databases usually need SSL, e.g. `jdbc:postgresql://<host>:5432/<db>?sslmode=require`.
-
-### Forgot password
-
-To email reset links, set all of:
-
-```text
-CAMPUS_GIGS_PUBLIC_URL=https://your-site.example     (the address users open; required for emails)
-CAMPUS_GIGS_SMTP_HOST=smtp.gmail.com
-CAMPUS_GIGS_SMTP_PORT=587                             (465 switches to SSL automatically)
-CAMPUS_GIGS_SMTP_USERNAME=you@example.com
-CAMPUS_GIGS_SMTP_PASSWORD=<app password>
-CAMPUS_GIGS_SMTP_FROM=you@example.com                 (optional, defaults to the username)
-```
-
-Without these, "Forgot password" switches to **admin approval**: the user enters their email, a new
-password (stored hashed only) and an optional note so the admin can confirm it's them. Administrators see
-the request under **Users → Password change requests** and approve or reject it; the password changes only
-on approval. Requests expire after 7 days, a newer request replaces an older one, the reply is identical for
-unknown emails, and an admin cannot approve a change to their own password. Admins can still create a
-one-time link from **Users → Reset password** instead. Reset links are never built from
-the request's Host header on a public site (that would allow password-reset poisoning). Links expire after
-30 minutes and work once.
-
-The HTTP port comes from `PORT` (default `7070`).
-
-## Docker
-
-The [Dockerfile](Dockerfile) builds `target/campus-gigs.jar` and runs it:
+Manually (any OS):
 
 ```bash
-docker build -t campus-gigs .
-docker run -p 7070:7070   -e CAMPUS_GIGS_DB_URL=jdbc:postgresql://host.docker.internal:5432/campusgigs   -e CAMPUS_GIGS_DB_USER=campusgigs -e CAMPUS_GIGS_DB_PASSWORD=... campus-gigs
-```
-
-## Build and test
-
-Use the Maven wrapper:
-
-```bat
-mvnw.cmd clean verify
-```
-
-Or with Maven installed:
-
-```bat
-mvn clean verify
-```
-
-The verification build:
-
-- Runs JUnit tests
-- Generates the JaCoCo report
-- Builds the executable JAR
-- Enforces the scoped 80% line and branch coverage rule
-
-The JaCoCo rule applies to the `service` and `dao.jdbc` packages. The HTML report is generated at:
-
-```text
-target/site/jacoco/index.html
-```
-
-To enable the repository pre-commit check in this clone, run `git config core.hooksPath campusgigs/.githooks` from the repository root.
-
-## Run the application
-
-On Windows, double-click `run-campus-gigs.cmd` in File Explorer to build and start the latest app. It uses the database environment variables above, or prompts for the PostgreSQL password without displaying it. Once the app responds successfully, the launcher opens the default browser. The same launcher is available in VS Code through **Terminal > Run Task > Run Campus Gigs**.
-
-If port `7070` is already in use, stop the existing app with **Ctrl+C** in its terminal and run the launcher again.
-
-To run manually:
-
-```bat
-mvnw.cmd clean verify
+export CAMPUS_GIGS_DB_URL=jdbc:postgresql://localhost:5432/campusgigs
+export CAMPUS_GIGS_DB_USER=campusgigs
+export CAMPUS_GIGS_DB_PASSWORD=choose-a-password
+./mvnw -DskipTests package
 java -jar target/campus-gigs.jar
 ```
 
-Open:
+Open **http://localhost:7070**.
 
-```text
-http://localhost:7070
-```
+### Accounts
 
-The demo seeder creates accounts only when matching accounts do not already exist.
+- An **administrator** is created on startup from `CAMPUS_GIGS_ADMIN_EMAIL` / `CAMPUS_GIGS_ADMIN_PASSWORD`. Locally these default to `admin@campusgigs.local` / `Admin@123`. **Always set your own values for a public deployment.**
+- Clients and freelancers **sign up** from the home page. New accounts start with 1,000 tokens.
 
-## Demo accounts
+---
 
-| Role | Email | Password |
+## Configuration
+
+| Variable | Required | Purpose |
 |---|---|---|
-| Administrator | `admin@campusgigs.local` | `Admin@123` |
-| Client | `client@campusgigs.local` | `Client@123` |
-| Freelancer | `freelancer@campusgigs.local` | `Freelancer@123` |
+| `CAMPUS_GIGS_DB_URL` | yes | JDBC URL, e.g. `jdbc:postgresql://host/db?sslmode=require` |
+| `CAMPUS_GIGS_DB_USER` | yes | Database user |
+| `CAMPUS_GIGS_DB_PASSWORD` | yes | Database password |
+| `CAMPUS_GIGS_ADMIN_EMAIL` | recommended | Administrator email |
+| `CAMPUS_GIGS_ADMIN_PASSWORD` | recommended | Administrator password. Applied on every start, so changing it here changes the admin password |
+| `CAMPUS_GIGS_PUBLIC_URL` | for email | The site's public address, used in password-reset emails |
+| `CAMPUS_GIGS_SMTP_HOST` / `_PORT` / `_USERNAME` / `_PASSWORD` / `_FROM` / `_SSL` | optional | SMTP for password-reset emails (port 465 uses SSL automatically) |
+| `CAMPUS_GIGS_PAYMENT_INSTRUCTIONS` | optional | Text shown to clients buying tokens (e.g. your account details) |
+| `PORT` | optional | HTTP port (default `7070`) |
 
-## REST endpoints
+### Forgot password
 
-### Authentication
+- **With SMTP and `CAMPUS_GIGS_PUBLIC_URL` set:** users receive a one-time reset link valid for 30 minutes.
+- **Without email:** users enter their email, a new password and an optional note so an admin can confirm their identity. An administrator approves the request under **Users** and the password changes only then. The new password is stored hashed, requests expire after 7 days, and the reply is identical for unknown emails.
 
-- `POST /api/register`
-- `POST /api/login`
-- `POST /api/logout`
+---
 
-### Profiles and skills
+## Deployment (Render + Neon)
 
-- `GET /api/freelancer/profile`
-- `GET /api/freelancer/skills`
-- `PUT /api/freelancer/profile`
-- `PUT /api/freelancer/skills`
-- `DELETE /api/freelancer/skills/{id}`
+1. **Neon:** create a project, turn **connection pooling off** (use the host without `-pooler`), and run `sql/schema-postgres.sql` once in the SQL Editor.
+2. **Render:** *New → Web Service* → connect the GitHub repository →
+   **Language** Docker · **Root Directory** `campusgigs` · **Instance Type** Free · **Health Check Path** `/`.
+3. Add the environment variables from the table above. The database URL looks like
+   `jdbc:postgresql://<neon-host>/neondb?sslmode=require`.
+4. Deploy. Pushes to `main` redeploy automatically.
 
-`PUT /api/freelancer/skills` accepts `{"skills":["Java","SQL"]}`; the PUT profile body accepts `bio`, `hourlyRate`, and `skills`.
+Free Render instances sleep after 15 minutes without traffic, so the first request afterwards takes up to a minute. Sessions are kept in memory, so a restart signs everyone out.
 
-### Gigs and applications
+---
 
-- `GET /api/gigs` — open gigs; optional `skillId`, `minBudget`, `maxBudget`, and ISO local `deadlineBefore` filters, plus `page` and `pageSize` (maximum 100)
-- `GET /api/gigs/{gigId}` — gig details
-- `GET /api/me/gigs` — gigs created, applied to, or assigned to the signed-in user
-- `POST /api/client/gigs` — create a gig and escrow its budget; accepts `title`, `description`, `budget`, `deadline`, and `skillIds`
-- `PUT /api/client/gigs/{gigId}` — edit an open gig's title, description, deadline, and skills
-- `DELETE /api/client/gigs/{gigId}` — cancel an open gig and refund its escrow
-- `POST /api/freelancer/gigs/{gigId}/applications` — apply with `coverNote` and optional informational `proposedBid`
-- `GET /api/client/gigs/{gigId}/applications` — review applications
-- `POST /api/client/gigs/{gigId}/applications/{applicationId}/hire` — hire one applicant and reject the others
-- `POST /api/freelancer/gigs/{gigId}/submit` — submit work with `notes`
-- `POST /api/client/gigs/{gigId}/approve` — approve submitted work and release escrow
+## Testing
 
-The authenticated session determines the acting user; request bodies cannot choose a client or freelancer identity. Application uniqueness and gig/application state changes are transactionally enforced. Budget changes are intentionally not supported after creation because they require a coordinated escrow adjustment.
-
-### User administration
-
-- `GET /api/admin/users`
-- `GET /api/admin/users/{id}/activity`
-- `PATCH /api/admin/users/{id}/status`
-- `DELETE /api/admin/users/{id}` — accounts with no history are deleted; accounts with gigs or payments are anonymised ("Deleted user", status `DELETED`) so the other party's ledger stays intact. Refused while the user has active gigs.
-- `GET /api/admin/gigs?scope=ACTIVE|ALL|<status>&q=` — platform-wide gig list
-- `POST /api/admin/gigs/{id}/remove` — body `{"reason":"..."}`; cancels an open / in-progress / submitted gig, refunds held escrow to the client and notifies both parties (disputed gigs go through Disputes)
-
-The admin user list uses a response DTO and does not expose password hashes. Activity history returns `gigs` and `transactions` arrays for the selected user.
-
-### Transactions (escrow payments)
-
-- `GET /api/admin/transactions?status=ALL|HELD|FROZEN|RELEASED|REFUNDED|SPLIT&q=`
-- `GET /api/admin/transactions/{id}` — parties, every ledger movement for the gig, and the admin change log
-- `POST /api/admin/transactions/{id}/status` — body `{"status":"...","reason":"..."}`. HELD → RELEASED / REFUNDED / FROZEN (freezing opens an admin dispute); FROZEN → HELD (dismisses the dispute). Settled payments cannot change. Each change moves balances, writes the ledger, and is recorded in `ESCROW_STATUS_CHANGES`.
-- `POST /api/admin/users/{id}/reset-link` — one-time password reset link for a user
-
-### Profile photos
-
-- `PUT /api/me/photo` — body `{"image":"data:image/jpeg;base64,..."}` (JPG/PNG/WebP, max 400 KB; the browser crops and shrinks it first)
-- `DELETE /api/me/photo`, `GET /api/users/photos` (who has one), `GET /api/users/{id}/photo`
-
-### Chat
-
-- `GET /api/messages/conversations`, `GET /api/messages/contacts`, `GET /api/messages/unread`
-- `GET /api/messages/with/{userId}` — thread (marks it read), `POST /api/messages/with/{userId}` — body `{"body":"..."}`
-
-Clients and freelancers can message each other; anyone can message an administrator.
-
-### Client ratings
-
-- `POST /api/freelancer/gigs/{gigId}/client-review` — the hired freelancer rates the client (1–5) once the gig is completed
-- `GET /api/freelancer/client-reviews`, `GET /api/clients/ratings`, `GET /api/clients/{clientId}/profile`
-
-### Ledger
-
-- `GET /api/ledger/me`
-- `GET /api/admin/ledger`
-
-### Disputes
-
-- `POST /api/gigs/{id}/dispute`
-- `GET /api/admin/disputes` — open queue with both parties, contract and work progress
-- `GET /api/admin/disputes/history` — resolved disputes with outcome and amounts
-- `GET /api/admin/disputes/{id}`
-- `POST /api/admin/disputes/{id}/resolve` — a dispute raised by the client can be refunded or split; one raised by the freelancer can be released or split
-
-### Snapshots
-
-- `POST /api/admin/snapshot/export`
-- `POST /api/admin/snapshot/restore` — reads and validates a snapshot file and returns its contents; it does not change live data
-
-## Financial rules
-
-- Java uses `BigDecimal`; database monetary columns use `DECIMAL(12,2)`.
-- Hibernate manages non-financial entities and reads.
-- Escrow and balance mutations, finance-coupled state changes, and ledger writes use atomic JDBC transactions.
-- Hiring and work-submission state changes use Hibernate transactions with row locks.
-- SQL is executed only through `PreparedStatement`.
-- Guarded updates verify affected row counts.
-- Rollback is used on every transaction failure.
-- `LEDGER_ENTRIES` is insert-only and has no update or delete service methods.
-
-## GitHub Actions
-
-The CI workflow includes:
-
-- Push and pull-request test runs
-- Workflow dispatch support
-- JUnit test report output
-- A manual PostgreSQL integration job using the `postgres:16` container
-
-The normal test suite uses H2 in PostgreSQL compatibility mode.
-
-The PostgreSQL performance fixture is in `sql/seed-5000-gigs.sql`. Run it only against a disposable database: the seeded gigs are open browse fixtures and intentionally have no escrow records.
-
-## Real PostgreSQL verification
-
-Before presentation, verify:
-
-1. PostgreSQL accepts connections on port `5432`.
-2. `sql/schema-postgres.sql` loads successfully.
-3. All expected tables exist.
-4. The application starts with PostgreSQL as its active database.
-5. Registration, login, profile, ledger, dispute, snapshot, and financial flows complete successfully.
-6. Forced transaction failures leave balances unchanged.
-
-## Git and release
-
-The intended workflow is:
-
-```text
-feature/* -> dev -> main
+```bash
+./mvnw test
 ```
 
-Pull requests should include passing CI checks. Branch protection should require the test workflow before merging.
+The tests use an in-memory H2 database in PostgreSQL mode, so no database server is needed. They cover services, JDBC DAOs (escrow, wallets, chat, disputes, password requests), architecture rules and a full gig workflow.
 
-Release checklist:
+`./mvnw verify` also generates a JaCoCo coverage report (`target/site/jacoco/index.html`) and enforces an 80% line and branch coverage gate on the `service` and `dao.jdbc` packages. The project does not currently meet that gate, so use `./mvnw test` to run the suite.
 
-1. Merge tested work into `dev`.
-2. Run `mvnw.cmd clean verify`.
-3. Merge `dev` into `main`.
-4. Create and push the `v1.0` tag.
-5. Attach `target/campus-gigs.jar` to the GitHub Release.
-6. Keep the SQL setup, schema, demo credentials, and verification evidence in the release notes.
+---
+
+## API overview
+
+All endpoints are under `/api` and use JSON. The signed-in session decides who is acting; request bodies can't choose another user. Paths under `/api/client/`, `/api/freelancer/` and `/api/admin/` are restricted to that role.
+
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /register`, `/login`, `/logout`, `GET /me`, `/password-reset/*` |
+| Gigs | `GET /gigs`, `/gigs/{id}`, `/me/gigs`, `POST /client/gigs`, applications, hiring, hire requests, submit, approve |
+| Board & contract | `GET /gigs/{id}/board`, `/gigs/{id}/contract`, card create / move / delete |
+| Profiles | `/freelancer/profile`, `/freelancer/skills`, `/freelancer/projects`, `/client/freelancers`, `/clients/{id}/profile` |
+| Photos & resumes | `PUT /me/photo`, `GET /users/{id}/photo`, `PUT /freelancer/resume`, `GET /freelancers/{id}/resume` |
+| Reviews | `POST /client/gigs/{id}/review`, `POST /freelancer/gigs/{id}/client-review`, `GET /clients/ratings` |
+| Chat | `GET /messages/conversations`, `/messages/contacts`, `/messages/unread`, `GET`/`POST /messages/with/{userId}` |
+| Tokens | `GET /client/token-purchase`, `POST /client/token-requests` |
+| Disputes | `POST /gigs/{id}/dispute`, `GET /disputes/mine`, `POST /disputes/{id}/request-resolution` |
+| Notifications | `GET /notifications`, `POST /notifications/read` |
+| Admin | `/admin/users`, `/admin/gigs`, `/admin/transactions`, `/admin/wallets`, `/admin/token-requests`, `/admin/disputes`, `/admin/disputes/history`, `/admin/password-requests`, `/admin/ledger`, `/admin/snapshot/*` |
+
+---
+
+## Security notes
+
+- Passwords are hashed with **PBKDF2-HMAC-SHA256**; reset tokens are stored as SHA-256 hashes.
+- All SQL uses `PreparedStatement`; a test rejects string-built queries.
+- Role checks happen on the server for every request.
+- Reset emails are never built from the request's `Host` header on a public site (prevents password-reset poisoning).
+- Uploaded photos and resumes are checked by their file signature, not just their name.
+
+---
+
+## Team
+
+| GitHub | Role |
+|---|---|
+| [@zainabsharif](https://github.com/zainabsharif) | Contributor |
+| [@AmmarrSheikhh](https://github.com/AmmarrSheikhh) | Contributor |
+| [@ridafatima4627-dev](https://github.com/ridafatima4627-dev) | Contributor |
+
+Feature work happens on branches and is merged into `main`, which Render deploys automatically.
