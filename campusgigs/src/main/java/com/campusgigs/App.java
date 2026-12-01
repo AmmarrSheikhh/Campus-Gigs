@@ -32,6 +32,7 @@ import com.campusgigs.service.PasswordResetService;
 import com.campusgigs.service.ResumeService;
 import com.campusgigs.service.WalletService;
 import com.campusgigs.dao.jdbc.ResumeDAO;
+import com.campusgigs.dao.jdbc.PasswordRequestDAO;
 import com.campusgigs.dao.jdbc.WalletDAO;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -127,7 +128,8 @@ public final class App {
             return thread;
         });
         new AuthController(app, auth, users,
-                new PasswordResetService(auth, mailer, users, notifications, publicUrl, mailQueue));
+                new PasswordResetService(auth, mailer, users, notifications, publicUrl, mailQueue,
+                        new PasswordRequestDAO()));
         new ProfileController(app, profiles);
         new AdminController(app, admin, activity);
         new EscrowController(app, ledgerService);

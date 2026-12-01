@@ -92,6 +92,27 @@ public class AuthService {
         return new ResetLink(user.getUserId(), user.getFullName(), user.getEmail(), token);
     }
 
+    /**
+     * Validates a self-service password change and hashes the new password. Empty when no active
+     * account matches. The hash is computed either way so response time doesn't reveal whether
+     * the email is registered.
+     */
+    public Optional<PasswordChange> preparePasswordChange(String email, String newPassword) {
+        validateEmail(email);
+        if (newPassword == null || newPassword.isBlank() || newPassword.length() < 8) {
+            throw new IllegalArgumentException("Use a password with at least 8 characters");
+        }
+        if (newPassword.length() > 128) throw new IllegalArgumentException("Use at most 128 characters");
+        String hash = passwordEncoder.hash(newPassword);
+        String normalizedEmail = normalizeEmail(email);
+        if (DEMO_ONLY_EMAILS.contains(normalizedEmail)) return Optional.empty();
+        User user = users.findByEmail(normalizedEmail);
+        if (user == null || !user.isActive()) return Optional.empty();
+        return Optional.of(new PasswordChange(user.getUserId(), user.getFullName(), user.getEmail(), hash));
+    }
+
+    public record PasswordChange(int userId, String fullName, String email, String passwordHash) {}
+
     public static long resetLinkMinutes() {
         return RESET_TOKEN_LIFETIME.toMinutes();
     }

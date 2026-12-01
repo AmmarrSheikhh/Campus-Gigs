@@ -1,7 +1,10 @@
 package com.campusgigs.service;
 
+import com.campusgigs.dao.PasswordRequestRepository;
 import com.campusgigs.dao.UserRepository;
 import com.campusgigs.model.Administrator;
+import com.campusgigs.model.PasswordChangeRequest;
+import java.time.LocalDateTime;
 import com.campusgigs.model.User;
 import com.campusgigs.service.AuthService.ResetLink;
 import java.net.URLEncoder;
@@ -41,11 +44,19 @@ public class PasswordResetService {
     private final NotificationService notifications;
     private final String publicUrl;
     private final Executor mailQueue;
+    private final PasswordRequestRepository requests;
     private final Map<String, Instant> recent = new ConcurrentHashMap<>();
 
     /** publicUrl: CAMPUS_GIGS_PUBLIC_URL, or null/blank when not configured. */
     public PasswordResetService(AuthService auth, PasswordResetMailer mailer, UserRepository users,
                                 NotificationService notifications, String publicUrl, Executor mailQueue) {
+        this(auth, mailer, users, notifications, publicUrl, mailQueue, null);
+    }
+
+    public PasswordResetService(AuthService auth, PasswordResetMailer mailer, UserRepository users,
+                                NotificationService notifications, String publicUrl, Executor mailQueue,
+                                PasswordRequestRepository requests) {
+        this.requests = requests;
         this.auth = Objects.requireNonNull(auth);
         this.mailer = Objects.requireNonNull(mailer);
         this.users = Objects.requireNonNull(users);
@@ -97,6 +108,75 @@ public class PasswordResetService {
                         + "You can also contact your campus admin directly.");
     }
 
+    /* ---------- Admin-approved password change (used when reset emails can't be sent) ---------- */
+
+    public static final Duration APPROVAL_WINDOW = Duration.ofDays(7);
+    private static final Duration APPROVAL_COOLDOWN = Duration.ofMinutes(2);
+
+    /** EMAIL: the forgot-password form sends a link. ADMIN: it asks for a new password for an admin to approve. */
+    public String mode(String requestBaseUrl) {
+        return emailReady(requestBaseUrl) ? "EMAIL" : "ADMIN";
+    }
+
+    public RequestResult requestApproval(String email, String newPassword, String note, String requestBaseUrl) {
+        if (emailReady(requestBaseUrl)) {
+            throw new IllegalStateException("This site resets passwords by email. Use \"Send reset link\" instead.");
+        }
+        PasswordRequestRepository repo = requireRequests();
+        String text = note == null || note.isBlank() ? null : note.trim();
+        if (text != null && text.length() > 300) throw new IllegalArgumentException("Keep the note under 300 characters");
+        // Always validates and hashes, so the reply and timing are the same for unknown emails.
+        var change = auth.preparePasswordChange(email, newPassword);
+        String key = email.trim().toLowerCase(Locale.ROOT) + "|p";
+        Instant last = recent.get(key);
+        boolean throttled = last != null && last.plus(APPROVAL_COOLDOWN).isAfter(Instant.now());
+        if (!throttled) {
+            change.ifPresent(c -> {
+                recent.put(key, Instant.now());
+                repo.create(c.userId(), c.passwordHash(), text);
+                notifyAdmins(c.userId(), "PASSWORD_REQUEST", c.fullName() + " (" + c.email()
+                        + ") asked to change their password. Confirm it's really them, then approve it in Users.");
+                // If the real owner is still signed in somewhere, they learn about it.
+                notifications.notify(c.userId(), "PASSWORD_ALERT", "Someone asked to change your password. "
+                        + "If this wasn't you, message an admin so they reject it.", null);
+            });
+        }
+        return new RequestResult(Delivery.ADMIN, "Request sent. If an account uses that email, an administrator "
+                + "will review it. Once it's approved you can sign in with your new password. Requests expire after "
+                + APPROVAL_WINDOW.toDays() + " days.");
+    }
+
+    public java.util.List<PasswordChangeRequest> pendingApprovals() {
+        return requireRequests().pending(LocalDateTime.now().minus(APPROVAL_WINDOW));
+    }
+
+    public PasswordChangeRequest approve(int adminId, int requestId) {
+        PasswordRequestRepository repo = requireRequests();
+        PasswordChangeRequest request = repo.find(requestId)
+                .orElseThrow(() -> new java.util.NoSuchElementException("Password request not found"));
+        if (request.userId() == adminId) {
+            throw new SecurityException("Another administrator has to approve a change to your own password");
+        }
+        PasswordChangeRequest approved = repo.approve(requestId, adminId, LocalDateTime.now().minus(APPROVAL_WINDOW));
+        notifications.notify(approved.userId(), "PASSWORD_ALERT", "Your password was changed after an admin approved "
+                + "your request. If this wasn't you, contact an admin immediately.", null);
+        return approved;
+    }
+
+    public PasswordChangeRequest reject(int adminId, int requestId, String note) {
+        String why = note == null || note.isBlank() ? null : note.trim();
+        if (why != null && why.length() > 200) why = why.substring(0, 200);
+        PasswordChangeRequest rejected = requireRequests().reject(requestId, adminId, why);
+        notifications.notify(rejected.userId(), "PASSWORD_ALERT", "A request to change your password was rejected "
+                + "by an admin. Your password is unchanged.", null);
+        return rejected;
+    }
+
+    private PasswordRequestRepository requireRequests() {
+        if (requests == null) throw new IllegalStateException("Password requests are not available");
+        return requests;
+    }
+
     /** An admin creates a link for a user; built from the admin's own request URL if none is configured. */
     public AdminLink issueForUser(int userId, String requestBaseUrl) {
         ResetLink link = auth.issueResetLink(userId);
@@ -105,11 +185,15 @@ public class PasswordResetService {
     }
 
     private void notifyAdmins(ResetLink link) {
-        String message = link.fullName() + " (" + link.email() + ") forgot their password. Open Users → "
-                + "Reset password to create a link and send it to them.";
+        notifyAdmins(link.userId(), "PASSWORD_HELP", link.fullName() + " (" + link.email()
+                + ") forgot their password. Open Users → Reset password to create a link and send it to them.");
+    }
+
+    /** Notifies every active admin except the account the message is about. */
+    private void notifyAdmins(int aboutUserId, String type, String message) {
         for (User user : users.findAll()) {
-            if (user instanceof Administrator && user.isActive()) {
-                notifications.notify(user.getUserId(), "PASSWORD_HELP", message, null);
+            if (user instanceof Administrator && user.isActive() && user.getUserId() != aboutUserId) {
+                notifications.notify(user.getUserId(), type, message, null);
             }
         }
     }

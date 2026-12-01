@@ -224,7 +224,20 @@ document.querySelector(".auth-close")?.addEventListener("click", closeAuth);
 document.querySelector(".auth-backdrop")?.addEventListener("click", closeAuth);
 maximizeButton?.addEventListener("click", () => setAuthMaximized(!modal.classList.contains("maximized")));
 document.querySelectorAll(".auth-tabs button").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+/* Forgot password has two modes: EMAIL (reset link) or ADMIN (choose a new password; an admin approves it). */
+let forgotMode = "EMAIL";
+async function loadForgotMode() {
+  try { forgotMode = (await api("/api/password-reset/mode")).mode || "EMAIL"; } catch { forgotMode = "EMAIL"; }
+  const approval = forgotMode === "ADMIN";
+  forgotForm.querySelector("[data-approval-fields]").hidden = !approval;
+  forgotForm.querySelector("[data-forgot-label]").textContent = approval ? "Send to admin for approval" : "Send reset link";
+  forgotForm.querySelector("[data-forgot-description]").textContent = approval
+    ? "Enter your account email and choose a new password. An administrator will confirm it's really you and approve the change, then you can sign in with the new password."
+    : "Enter the email you signed up with and we’ll email you a one-time reset link.";
+}
 document.querySelector("#forgot-password")?.addEventListener("click", () => {
+  loadForgotMode();
+  ["newPassword", "confirmNewPassword", "note"].forEach(name => { forgotForm.elements[name].value = ""; });
   forgotForm.elements.email.value = loginForm.elements.email.value;
   loginForm.hidden = true;
   signupForm.hidden = true;
@@ -284,15 +297,28 @@ forgotForm.addEventListener("submit", async event => {
     error.textContent = "Enter a valid email address";
     return;
   }
+  const approval = forgotMode === "ADMIN";
+  const password = forgotForm.elements.newPassword.value;
+  if (approval) {
+    if (password.length < 8) { error.textContent = "Use a password with at least 8 characters"; return; }
+    if (password !== forgotForm.elements.confirmNewPassword.value) { error.textContent = "The two passwords don't match"; return; }
+  }
   const submit = forgotForm.querySelector(".auth-submit");
   submit.disabled = true;
   try {
-    const result = await api("/api/password-reset/request", {
-      method: "POST",
-      body: JSON.stringify({ email })
-    });
+    const result = approval
+      ? await api("/api/password-reset/request-approval", {
+          method: "POST",
+          body: JSON.stringify({ email, password, note: forgotForm.elements.note.value.trim() })
+        })
+      : await api("/api/password-reset/request", { method: "POST", body: JSON.stringify({ email }) });
     success.textContent = result.message;
-    submit.firstChild.textContent = "Send again ";
+    if (approval) {
+      forgotForm.elements.newPassword.value = "";
+      forgotForm.elements.confirmNewPassword.value = "";
+    } else {
+      forgotForm.querySelector("[data-forgot-label]").textContent = "Send again";
+    }
   } catch (ex) {
     error.textContent = ex.message;
   } finally {

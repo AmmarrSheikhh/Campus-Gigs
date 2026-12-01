@@ -10,6 +10,15 @@ import java.util.Map;
 
 public final class AuthController {
 
+    public record ApprovalRequest(String email, String password, String note) {}
+    public record DecisionNote(String note) {}
+
+    private static int sessionUser(io.javalin.http.Context ctx) {
+        Integer id = ctx.sessionAttribute("userId");
+        if (id == null) throw new SecurityException("Authentication required");
+        return id;
+    }
+
     /** The URL the browser used to reach us (proxy-aware). Only trusted for local or admin-built links. */
     private static String baseUrl(io.javalin.http.Context ctx) {
         String proto = ctx.header("X-Forwarded-Proto");
@@ -56,6 +65,50 @@ public final class AuthController {
                 PasswordResetRequest req = ctx.bodyAsClass(PasswordResetRequest.class);
                 if (req == null) throw new IllegalArgumentException("Request body is required");
                 ctx.status(202).json(resets.request(req.email(), baseUrl(ctx)));
+            } catch (RuntimeException ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
+        // Which forgot-password form to show: EMAIL (send a link) or ADMIN (choose a password for approval).
+        app.get("/api/password-reset/mode", ctx -> {
+            try {
+                ctx.json(Map.of("mode", resets.mode(baseUrl(ctx))));
+            } catch (RuntimeException ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
+        app.post("/api/password-reset/request-approval", ctx -> {
+            try {
+                ApprovalRequest req = ctx.bodyAsClass(ApprovalRequest.class);
+                if (req == null) throw new IllegalArgumentException("Request body is required");
+                ctx.status(202).json(resets.requestApproval(req.email(), req.password(), req.note(), baseUrl(ctx)));
+            } catch (RuntimeException ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
+        app.get("/api/admin/password-requests", ctx -> {
+            try {
+                ctx.json(resets.pendingApprovals());
+            } catch (RuntimeException ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
+        app.post("/api/admin/password-requests/{id}/approve", ctx -> {
+            try {
+                ctx.json(resets.approve(sessionUser(ctx), Integer.parseInt(ctx.pathParam("id"))));
+            } catch (NumberFormatException ex) {
+                ErrorMapper.handle(ctx, new IllegalArgumentException("Invalid request"));
+            } catch (RuntimeException ex) {
+                ErrorMapper.handle(ctx, ex);
+            }
+        });
+        app.post("/api/admin/password-requests/{id}/reject", ctx -> {
+            try {
+                DecisionNote req = ctx.bodyAsClass(DecisionNote.class);
+                ctx.json(resets.reject(sessionUser(ctx), Integer.parseInt(ctx.pathParam("id")),
+                        req == null ? null : req.note()));
+            } catch (NumberFormatException ex) {
+                ErrorMapper.handle(ctx, new IllegalArgumentException("Invalid request"));
             } catch (RuntimeException ex) {
                 ErrorMapper.handle(ctx, ex);
             }

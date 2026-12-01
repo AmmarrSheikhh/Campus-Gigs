@@ -268,6 +268,47 @@ class NewFeatureServicesTest {
         assertThrows(IllegalStateException.class, () -> service.issueForUser(2, "https://x.edu"));
     }
 
+    @Test
+    void withoutEmailUsersChooseAPasswordAndAnotherAdminApprovesIt() {
+        var mailer = mock(com.campusgigs.service.PasswordResetMailer.class);
+        var repo = mock(com.campusgigs.dao.PasswordRequestRepository.class);
+        NotificationService notifications = mock(NotificationService.class);
+        var encoder = mock(com.campusgigs.util.PasswordEncoder.class);
+        when(encoder.hash(anyString())).thenReturn("hashed");
+        when(users.findByEmail("cara@campus.edu")).thenReturn(client);
+        when(users.findByEmail("ada@campus.edu")).thenReturn(admin);
+        var auth = new com.campusgigs.service.AuthService(users, encoder,
+                mock(com.campusgigs.dao.PasswordResetTokenRepository.class));
+        var service = new com.campusgigs.service.PasswordResetService(auth, mailer, users, notifications,
+                null, Runnable::run, repo);
+
+        assertEquals("ADMIN", service.mode("https://campus-gigs.onrender.com"));
+        var result = service.requestApproval("cara@campus.edu", "NewPass@2026", " ID 123 ", "https://x.edu");
+        verify(repo).create(1, "hashed", "ID 123");
+        verify(notifications).notify(eq(3), eq("PASSWORD_REQUEST"), contains("Cara Client"), isNull());
+        verify(notifications).notify(eq(1), eq("PASSWORD_ALERT"), anyString(), isNull());
+        // Unknown email: same reply, nothing stored; throttled repeat: nothing stored either.
+        assertEquals(result.message(), service.requestApproval("nobody@campus.edu", "NewPass@2026", null, "https://x.edu").message());
+        service.requestApproval("cara@campus.edu", "Other@2026", null, "https://x.edu");
+        verify(repo, times(1)).create(anyInt(), anyString(), any());
+        verify(encoder, times(3)).hash(anyString());
+        assertThrows(IllegalArgumentException.class, () -> service.requestApproval("cara@campus.edu", "short", null, "https://x.edu"));
+
+        // An admin can't approve a change to their own password.
+        when(repo.find(5)).thenReturn(Optional.of(new PasswordChangeRequest(5, 3, "Ada Admin", "a@x", "ADMINISTRATOR", null, "PENDING", LocalDateTime.now())));
+        assertThrows(SecurityException.class, () -> service.approve(3, 5));
+        when(repo.find(6)).thenReturn(Optional.of(new PasswordChangeRequest(6, 1, "Cara Client", "c@x", "CLIENT", null, "PENDING", LocalDateTime.now())));
+        when(repo.approve(eq(6), eq(3), any())).thenReturn(new PasswordChangeRequest(6, 1, "Cara Client", "c@x", "CLIENT", null, "APPROVED", LocalDateTime.now()));
+        assertEquals("APPROVED", service.approve(3, 6).status());
+
+        // When email is set up, the approval route is closed and links are used instead.
+        when(mailer.isConfigured()).thenReturn(true);
+        var emailSite = new com.campusgigs.service.PasswordResetService(auth, mailer, users, notifications,
+                "https://gigs.example.edu", Runnable::run, repo);
+        assertEquals("EMAIL", emailSite.mode("https://gigs.example.edu"));
+        assertThrows(IllegalStateException.class, () -> emailSite.requestApproval("cara@campus.edu", "NewPass@2026", null, "https://x"));
+    }
+
     /* ---------- Transactions ---------- */
 
     @Test

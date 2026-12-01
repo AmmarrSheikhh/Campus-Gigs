@@ -35,8 +35,43 @@ function renderOverview(){
 }
 
 /* ---------- USERS ---------- */
+/* Forgot-password requests: the user chose a new password; an admin confirms it's them and approves. */
+function passwordRequestsPanel(){
+  const p=panel();p.hidden=true;
+  api("/api/admin/password-requests").then(list=>{
+    if(!list.length)return;
+    p.hidden=false;
+    p.append(el("div","panel-head",`PASSWORD CHANGE REQUESTS (${list.length}) · APPROVE ONLY AFTER CONFIRMING IT'S REALLY THEM`));
+    const table=el("table","admin-table");table.innerHTML="<thead><tr><th>User</th><th>How to confirm it's them</th><th>Requested</th><th></th></tr></thead>";
+    const tbody=el("tbody");
+    list.forEach(r=>{
+      const tr=el("tr");
+      const who=el("td");const w=el("div","admin-who");w.append(avatar(r.userId,r.fullName),document.createTextNode(r.fullName));who.append(w,el("small","",`${r.email} · ${ROLE_LABEL[r.role]||r.role}`));
+      const td=el("td");const actions=el("div","row-actions");
+      const self=me&&r.userId===me.userId;
+      if(self)actions.append(el("small","","Another admin must approve this"));
+      else{
+        const ok=el("button","small-button","Approve");ok.onclick=()=>decidePasswordRequest(r,true);
+        const msg=el("button","small-button","Message");msg.onclick=()=>messageUser({userId:r.userId,fullName:r.fullName,role:r.role});
+        const no=el("button","small-button","Reject");no.onclick=()=>decidePasswordRequest(r,false);
+        actions.append(ok,msg,no);
+      }
+      td.append(actions);
+      tr.append(who,el("td","",r.note||"No note given"),el("td","",dateTime(r.createdAt)),td);tbody.append(tr);
+    });
+    table.append(tbody);p.append(table);
+  }).catch(()=>{});
+  return p;
+}
+async function decidePasswordRequest(r,approve){
+  if(approve){
+    if(!await confirmAction(`Change ${r.fullName}'s password?`,`Only approve if you've confirmed this request really came from ${r.fullName} (${r.email}), e.g. in person, by phone, or using their note: "${r.note||"none"}". Anyone can type someone else's email here. After approval they sign in with the password they chose, and any older password stops working.`,"It's them, approve"))return;
+  }else if(!await confirmAction("Reject this request?",`${r.fullName}'s password stays the same, and they're notified.`,"Reject request"))return;
+  try{await api(`/api/admin/password-requests/${r.requestId}/${approve?"approve":"reject"}`,{method:"POST",body:JSON.stringify({})});toast(approve?"Password changed. They can sign in now":"Request rejected");renderUsers()}
+  catch(e){toast(e.message)}
+}
 function renderUsers(){
-  title.textContent="Users.";content.replaceChildren();const p=panel();p.append(el("div","panel-head","USER DIRECTORY"));
+  title.textContent="Users.";content.replaceChildren();content.append(passwordRequestsPanel());const p=panel();p.append(el("div","panel-head","USER DIRECTORY"));
   const table=el("table","admin-table");table.innerHTML="<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Balance</th><th></th></tr></thead>";
   const tbody=el("tbody");
   users.forEach(u=>{
@@ -595,7 +630,7 @@ document.querySelector("#refresh").onclick=()=>loadAll();
 document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{method:"POST"});location.assign("/")};
 mountNotifications(async n=>{
   if(String(n.type).startsWith("DISPUTE")){disputeTab="open";await loadAll("disputes")}
-  else if(n.type==="PASSWORD_HELP")await loadAll("users");
+  else if(n.type==="PASSWORD_HELP"||n.type==="PASSWORD_REQUEST")await loadAll("users");
   else if(n.type==="TOKEN_REQUEST"){tokenTab="requests";await loadAll("tokens")}
 });
 loadAll("overview");

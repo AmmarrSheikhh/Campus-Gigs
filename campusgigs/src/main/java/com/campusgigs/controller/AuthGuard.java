@@ -14,7 +14,12 @@ public final class AuthGuard {
                     && ("/api/register".equals(ctx.path()) || "/api/login".equals(ctx.path())
                     || "/api/logout".equals(ctx.path())
                     || "/api/password-reset/request".equals(ctx.path())
-                    || "/api/password-reset/confirm".equals(ctx.path()))) {
+                    || "/api/password-reset/confirm".equals(ctx.path())
+                    || "/api/password-reset/request-approval".equals(ctx.path()))) {
+                return;
+            }
+            // Signed-out users need to know which forgot-password form to show.
+            if ("GET".equals(ctx.method().name()) && "/api/password-reset/mode".equals(ctx.path())) {
                 return;
             }
 

@@ -122,8 +122,12 @@ CAMPUS_GIGS_SMTP_PASSWORD=<app password>
 CAMPUS_GIGS_SMTP_FROM=you@example.com                 (optional, defaults to the username)
 ```
 
-Without these, "Forgot password" still works: every administrator gets a notification and can create a
-one-time link from **Users → Reset password**, then send it to the user. Reset links are never built from
+Without these, "Forgot password" switches to **admin approval**: the user enters their email, a new
+password (stored hashed only) and an optional note so the admin can confirm it's them. Administrators see
+the request under **Users → Password change requests** and approve or reject it; the password changes only
+on approval. Requests expire after 7 days, a newer request replaces an older one, the reply is identical for
+unknown emails, and an admin cannot approve a change to their own password. Admins can still create a
+one-time link from **Users → Reset password** instead. Reset links are never built from
 the request's Host header on a public site (that would allow password-reset poisoning). Links expire after
 30 minutes and work once.
 

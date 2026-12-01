@@ -89,6 +89,7 @@ public final class AdminDAO implements AdminRepository {
             "DELETE FROM PASSWORD_RESET_TOKENS WHERE user_id = ?",
             "DELETE FROM PROFILE_PHOTOS WHERE user_id = ?",
             "DELETE FROM FREELANCER_RESUMES WHERE freelancer_id = ?",
+            "DELETE FROM PASSWORD_CHANGE_REQUESTS WHERE user_id = ?",
             "UPDATE TOKEN_REQUESTS SET status = 'REJECTED', admin_note = 'Account deleted' WHERE user_id = ? AND status = 'PENDING'",
             "DELETE FROM NOTIFICATIONS WHERE user_id = ?",
             "DELETE FROM PORTFOLIO_PROJECTS WHERE freelancer_id = ?",
