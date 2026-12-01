@@ -309,6 +309,33 @@ class NewFeatureServicesTest {
         assertThrows(IllegalStateException.class, () -> emailSite.requestApproval("cara@campus.edu", "NewPass@2026", null, "https://x"));
     }
 
+    @Test
+    void configuredAdminPasswordWinsOnEveryStart() {
+        var encoder = mock(com.campusgigs.util.PasswordEncoder.class);
+        when(encoder.hash(anyString())).thenAnswer(i -> "hash:" + i.getArgument(0));
+        when(encoder.verify(anyString(), anyString())).thenAnswer(i -> ("hash:" + i.getArgument(0)).equals(i.getArgument(1)));
+        var seeder = new com.campusgigs.DataSeeder(users, encoder);
+
+        // First start: account is created (surrounding spaces ignored).
+        seeder.seedAdmin("Admin", " boss@campus.edu ", " Strong#Pass1 ", "A-1");
+        verify(users).save(argThat(u -> u.getEmail().equals("boss@campus.edu") && u.getPasswordHash().equals("hash:Strong#Pass1")));
+
+        // Later start with a changed password: the existing admin is updated.
+        admin.setPasswordHash("hash:Admin@123");
+        when(users.findByEmail("a@x")).thenReturn(admin);
+        seeder.seedAdmin("Admin", "a@x", "New#Pass2", "A-1");
+        assertEquals("hash:New#Pass2", admin.getPasswordHash());
+        verify(users).updateProfile(admin);
+
+        // Same password: nothing written. A client account with that email is never promoted.
+        seeder.seedAdmin("Admin", "a@x", "New#Pass2", "A-1");
+        verify(users, times(1)).updateProfile(any());
+        when(users.findByEmail("c@x")).thenReturn(client);
+        seeder.seedAdmin("Admin", "c@x", "Whatever#1", "A-1");
+        verify(users, times(1)).updateProfile(any());
+        verify(users, times(1)).save(any());
+    }
+
     /* ---------- Transactions ---------- */
 
     @Test
