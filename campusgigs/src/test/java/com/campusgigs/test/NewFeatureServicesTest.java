@@ -291,6 +291,53 @@ class NewFeatureServicesTest {
         assertTrue(TransactionView.allowedFrom("SPLIT", "COMPLETED", 2).isEmpty());
     }
 
+    /* ---------- Tokens ---------- */
+
+    @Test
+    void onlyClientsBuyTokensAndAdminsAreNotified() {
+        com.campusgigs.dao.WalletRepository repo = mock(com.campusgigs.dao.WalletRepository.class);
+        NotificationService notifications = mock(NotificationService.class);
+        var wallets = new com.campusgigs.service.WalletService(users, repo, notifications, null);
+
+        wallets.requestTokens(1, new BigDecimal("500"), "JazzCash", " TXN-77 ", null);
+        verify(repo).createRequest(1, new BigDecimal("500"), "JazzCash", "TXN-77", null);
+        verify(notifications).notify(eq(3), eq("TOKEN_REQUEST"), contains("500 tokens"), isNull());
+        assertThrows(SecurityException.class, () -> wallets.requestTokens(2, BigDecimal.TEN, "JazzCash", "TXN", null));
+        assertThrows(IllegalArgumentException.class, () -> wallets.requestTokens(1, new BigDecimal("10.5"), "JazzCash", "TXN", null));
+        assertThrows(IllegalArgumentException.class, () -> wallets.requestTokens(1, new BigDecimal("200000"), "JazzCash", "TXN", null));
+        assertThrows(IllegalArgumentException.class, () -> wallets.requestTokens(1, BigDecimal.TEN, "Bitcoin", "TXN", null));
+        assertThrows(IllegalArgumentException.class, () -> wallets.requestTokens(1, BigDecimal.TEN, "JazzCash", "x", null));
+        when(repo.countPending(1)).thenReturn(3);
+        assertThrows(IllegalStateException.class, () -> wallets.requestTokens(1, BigDecimal.TEN, "JazzCash", "TXN", null));
+
+        when(repo.adjust(2, 3, new BigDecimal("-20"), "Fix")).thenReturn(new BigDecimal("80.00"));
+        assertEquals(new BigDecimal("80.00"), wallets.adjust(3, 2, new BigDecimal("-20"), "Fix"));
+        verify(notifications).notify(eq(2), eq("WALLET_ADJUSTED"), contains("removed 20 tokens"), isNull());
+        assertThrows(IllegalArgumentException.class, () -> wallets.adjust(3, 2, BigDecimal.ZERO, "x"));
+        assertThrows(IllegalArgumentException.class, () -> wallets.adjust(3, 2, BigDecimal.ONE, " "));
+        assertThrows(IllegalArgumentException.class, () -> wallets.reject(3, 1, ""));
+    }
+
+    /* ---------- Resumes ---------- */
+
+    @Test
+    void resumesMustBeRealPdfsFromActiveFreelancers() {
+        com.campusgigs.dao.ResumeRepository repo = mock(com.campusgigs.dao.ResumeRepository.class);
+        var resumes = new com.campusgigs.service.ResumeService(users, repo);
+        byte[] pdf = "%PDF-1.7 hello".getBytes();
+
+        resumes.upload(2, "C:\\Users\\fred\\My CV <final>.PDF", pdf);
+        verify(repo).save(2, "My CV _final_.pdf", pdf);
+        assertThrows(IllegalArgumentException.class, () -> resumes.upload(2, "cv.pdf", "hello".getBytes()));
+        assertThrows(IllegalArgumentException.class, () -> resumes.upload(2, "cv.pdf", new byte[0]));
+        byte[] big = new byte[4 * 1024 * 1024 + 1];
+        System.arraycopy(pdf, 0, big, 0, pdf.length);
+        assertThrows(IllegalArgumentException.class, () -> resumes.upload(2, "cv.pdf", big));
+        assertThrows(SecurityException.class, () -> resumes.upload(1, "cv.pdf", pdf));
+        assertThrows(NoSuchElementException.class, () -> resumes.file(2));
+        assertThrows(NoSuchElementException.class, () -> resumes.info(1));
+    }
+
     private static GigSummary gig(int id, GigStatus status, Integer freelancerId) {
         return new GigSummary(id, 1, freelancerId, "Gig " + id, "desc", new BigDecimal("100.00"),
                 LocalDateTime.now().plusDays(3), status, null, LocalDateTime.now(), List.of());

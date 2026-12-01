@@ -646,3 +646,12 @@ body:not(.scroll-motion-enabled) .story-progress { display:none; }
   .about::before,.about::after,.about-deco i,.story-strip article::before,.story-strip .story-number::before { animation:none!important; }
   .about-grid h2 em { background-size:100% 100%;transition:none; }
 }
+
+/* Nav has six links: between tablet and wide desktop, place it in the flow so it can't overlap the buttons */
+@media (min-width:901px) and (max-width:1280px) {
+  .desktop-nav { position:relative;left:auto;transform:none;margin:0 auto;gap:2px; }
+  .desktop-nav a { padding:8px 9px;font-size:.88rem; }
+  .header-actions { margin-left:0; }
+  .sound-toggle { display:none; }
+}
+#features, #faq { scroll-margin-top:84px; }

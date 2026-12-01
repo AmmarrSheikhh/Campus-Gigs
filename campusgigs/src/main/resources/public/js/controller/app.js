@@ -527,12 +527,15 @@ function onScroll() {
     if (progress) progress.style.width = `${max > 0 ? scrollY / max * 100 : 0}%`;
     headerElement?.classList.toggle("scrolled", scrollY > 30);
 
-    const current = navLinks.find(link => {
+    // Highlight the last section whose top has scrolled past the header, so sections without
+    // their own link (escrow, stats) keep the previous link lit instead of jumping back to Intro.
+    let current = navLinks[0];
+    navLinks.forEach(link => {
       const target = document.querySelector(link.getAttribute("href"));
-      if (!target) return false;
-      const rect = target.getBoundingClientRect();
-      return rect.top <= 160 && rect.bottom >= 160;
-    }) || navLinks[0];
+      if (target && target.getBoundingClientRect().top <= 160) current = link;
+    });
+    // At the very bottom the last section (Q/A) may never reach the header line.
+    if (max > 0 && scrollY >= max - 4) current = navLinks[navLinks.length - 1];
     navLinks.forEach(link => link.classList.toggle("active", link === current));
     moveNavIndicator(current);
 

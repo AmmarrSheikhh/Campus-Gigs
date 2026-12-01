@@ -10,7 +10,8 @@ export function mountChatBadge(button){
   const badge=el("span","nav-badge","");badge.hidden=true;badge.setAttribute("aria-label","unread messages");
   button.append(badge);
   async function refresh(){
-    try{const {unread}=await api("/api/messages/unread");badge.hidden=!unread;badge.textContent=unread>9?"9+":String(unread)}catch(e){/* signed out */}
+    // Only show a badge when there is something unread; never a "0".
+    try{const {unread}=await api("/api/messages/unread");const n=Number(unread)||0;badge.hidden=n<=0;badge.textContent=n>0?(n>9?"9+":String(n)):"";button.setAttribute("aria-label",n>0?`Messages, ${n} unread`:"Messages")}catch(e){/* signed out */}
   }
   refresh();setInterval(refresh,20000);
   return {refresh};

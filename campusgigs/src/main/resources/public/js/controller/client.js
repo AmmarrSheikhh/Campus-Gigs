@@ -2,7 +2,7 @@ import { api } from "../model/api.js";
 import { guard, toast, el, openModal, confirmAction, filterBar, feedStatus, chip, money, initials,
   stars, ratingLine, projectCard, reviewItem, completedGigItem, section,
   mountNotifications, openBoard, renderPayments, renderDisputes, openDispute, statusLabel, relativeDeadline,
-  clientRatingText, clientReviewItem, avatar, mountProfileChip } from "./dashboard.js";
+  clientRatingText, clientReviewItem, avatar, mountProfileChip, resumeSection } from "./dashboard.js";
 import { renderMessages, mountChatBadge } from "./chat.js";
 
 let gigs=[];let skills=[];let reviewed=new Set();let me=null;let chatTarget=null;
@@ -114,7 +114,7 @@ async function openProfile(freelancerId){
   if(s.reviews.length)s.reviews.forEach(r=>rev.append(reviewItem(r)));
   else rev.append(el("p","feed-count","No reviews yet."));
 
-  drawer.replaceChildren(close,header,hire,message,about,skillSec,projects,done,rev);
+  drawer.replaceChildren(close,header,hire,message,about,skillSec,resumeSection(s.userId),projects,done,rev);
 }
 
 async function hireFreelancer(f){
@@ -248,7 +248,11 @@ async function postGig(){
     if(!data.title||!data.description||!data.budget){error.textContent="Fill in the title, description and reward before posting.";toast("Complete every field");return}
     if(!data.deadline){error.textContent="Choose a deadline date and time.";return}
     if(new Date(data.deadline)<=new Date()){error.textContent="The deadline must be in the future.";return}
-    if(data.budget>balance){error.textContent=`The reward is more than your wallet balance (${money(balance)} tokens).`;return}
+    if(data.budget>balance){
+      error.replaceChildren(document.createTextNode(`The reward is more than your wallet balance (${money(balance)} tokens). `));
+      const buy=el("button","small-button","Buy tokens");buy.type="button";buy.onclick=()=>selectView("payments");error.append(buy);
+      return;
+    }
     const dueText=new Date(data.deadline).toLocaleString(undefined,{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
     if(!await confirmAction("Post this gig?",`"${data.title}" goes live for freelancers, due ${dueText}. ${money(data.budget)} tokens are locked in escrow (wallet → ${money(balance-data.budget)}). You can cancel for a refund while it's open.`,"Post gig"))return;
     try{await api("/api/client/gigs",{method:"POST",body:JSON.stringify(data)});toast("Gig posted and escrow locked");await load("gigs")}catch(e){error.textContent=e.message;toast(e.message)}
@@ -336,7 +340,55 @@ function myRating(){
   }).catch(e=>{s.querySelector(".feed-count").textContent=e.message});
   return s;
 }
-function payments(){title.textContent="Payments.";content.replaceChildren();renderPayments(content,gigs,{role:"client",onPay:payFreelancer})}
+function payments(){title.textContent="Payments.";content.replaceChildren();content.append(buyTokensPanel());renderPayments(content,gigs,{role:"client",onPay:payFreelancer})}
+
+/* ---------- Buy tokens: pay off-platform, an admin credits the wallet after checking ---------- */
+const REQUEST_LABEL={PENDING:"Waiting for admin",APPROVED:"Added to wallet",REJECTED:"Not approved"};
+function buyTokensPanel(){
+  const box=el("section","buy-tokens");box.id="buy-tokens";
+  const left=el("div");const right=el("div");box.append(left,right);
+  left.append(el("p","board-kicker","WALLET"),el("h2","","Buy tokens"),el("div","buy-tokens-balance",`${money(me?.tokenBalance)} tokens`));
+  const help=el("p","board-hint","Loading payment details…");left.append(help);
+  const form=el("form","modal-form post-form");
+  const amount=Object.assign(el("input"),{type:"number",min:"1",step:"1",required:true,placeholder:"e.g. 500"});
+  const method=el("select");
+  const reference=Object.assign(el("input"),{maxLength:80,required:true,placeholder:"Transaction ID or receipt number"});
+  const note=Object.assign(el("textarea"),{maxLength:300,placeholder:"Anything the admin should know (optional)"});note.style.minHeight="70px";
+  const field=(label,input,hint)=>{const l=el("label","",label);l.append(input);if(hint)l.append(el("small","field-hint",hint));form.append(l)};
+  field("Tokens to buy",amount);field("How you paid",method);field("Payment reference",reference,"From your bank / JazzCash / Easypaisa receipt, so the admin can find your payment.");field("Note",note);
+  const error=el("p","form-error");error.setAttribute("role","alert");
+  const submit=el("button","primary","Send request");submit.type="submit";
+  form.append(error,submit);left.append(form);
+  right.append(el("h3","tx-section-title","Your requests"));
+  const list=el("ul","tx-list");right.append(list);
+  async function refresh(){
+    let data;
+    try{data=await api("/api/client/token-purchase")}catch(e){help.textContent=e.message;return}
+    help.textContent=data.info.instructions;
+    if(!method.options.length){method.append(...data.info.methods.map(m=>{const o=el("option","",m);o.value=m;return o}));amount.max=String(data.info.maxAmount)}
+    list.replaceChildren();
+    if(!data.requests.length)list.append(Object.assign(el("li"),{textContent:"No requests yet."}));
+    data.requests.forEach(r=>{
+      const li=el("li");
+      li.append(el("span","",`${money(r.amount)} tokens · ${r.paymentMethod}`),el("span",`request-status ${r.status}`,REQUEST_LABEL[r.status]||r.status),
+        el("small","",`Ref ${r.paymentReference} · sent ${String(r.createdAt||"").slice(0,10)}${r.adminNote?` · admin: ${r.adminNote}`:""}`));
+      list.append(li);
+    });
+  }
+  form.onsubmit=async e=>{
+    e.preventDefault();error.textContent="";
+    const n=Number(amount.value);
+    if(!Number.isInteger(n)||n<1){error.textContent="Enter a whole number of tokens.";return}
+    if(reference.value.trim().length<3){error.textContent="Enter the payment reference from your receipt.";return}
+    if(!await confirmAction(`Request ${money(n)} tokens?`,`An admin will check your ${method.value} payment (ref ${reference.value.trim()}) and then add ${money(n)} tokens to your wallet. Only send this after you've paid.`,"Send request"))return;
+    submit.disabled=true;
+    try{await api("/api/client/token-requests",{method:"POST",body:JSON.stringify({amount:n,paymentMethod:method.value,paymentReference:reference.value.trim(),note:note.value.trim()})});toast("Request sent. An admin will confirm your payment");form.reset();await refresh()}
+    catch(err){error.textContent=err.message}
+    finally{submit.disabled=false}
+  };
+  refresh();
+  return box;
+}
 function disputesView(){title.textContent="Disputes.";content.replaceChildren();renderDisputes(content)}
 function messagesView(){
   title.textContent="Messages.";content.replaceChildren();
@@ -369,10 +421,15 @@ function selectView(view){
 viewButtons.forEach(b=>b.onclick=()=>selectView(b.dataset.view));
 moveViewSlider(viewButtons.find(button=>button.classList.contains("active")));
 postGigButton.onclick=()=>selectView("post");
+// The wallet chip in the header opens Payments, where tokens can be bought.
+const walletChip=document.querySelector(".wallet-chip");
+if(walletChip){walletChip.tabIndex=0;walletChip.setAttribute("role","button");walletChip.title="Buy tokens";walletChip.style.cursor="pointer";
+  walletChip.onclick=()=>selectView("payments");walletChip.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectView("payments")}}}
 document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{method:"POST"});location.assign("/")};
 mountNotifications(async n=>{
   const target={NEW_APPLICATION:"review",HIRE_ACCEPTED:"submitted",HIRE_DECLINED:"home",WORK_SUBMITTED:"submitted",BOARD_CARD:"submitted",
-    DISPUTE_OPENED:"disputes",DISPUTE_RESOLVED:"disputes",DISPUTE_ESCALATED:"disputes",NEW_CLIENT_REVIEW:"ledger",GIG_REMOVED:"gigs",PAYMENT_UPDATED:"payments"}[n.type]||"gigs";
+    DISPUTE_OPENED:"disputes",DISPUTE_RESOLVED:"disputes",DISPUTE_ESCALATED:"disputes",NEW_CLIENT_REVIEW:"ledger",GIG_REMOVED:"gigs",PAYMENT_UPDATED:"payments",
+    TOKENS_APPROVED:"payments",TOKENS_REJECTED:"payments",WALLET_ADJUSTED:"payments"}[n.type]||"gigs";
   await load(target);
   if(n.type==="BOARD_CARD"&&n.gigId)openBoard(n.gigId);
 });

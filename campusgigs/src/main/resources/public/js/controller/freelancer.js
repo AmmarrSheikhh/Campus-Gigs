@@ -2,7 +2,7 @@ import { api } from "../model/api.js";
 import { guard, toast, el, openModal, confirmAction, filterBar, feedStatus, chip, money, relativeDeadline, localIso, initials,
   ratingLine, projectCard, reviewItem, completedGigItem, section,
   mountNotifications, openBoard, renderPayments, renderDisputes, openDispute, statusLabel,
-  openClientProfile, clientRatingText, stars, avatar, mountProfileChip, openPhotoEditor } from "./dashboard.js";
+  openClientProfile, clientRatingText, stars, avatar, mountProfileChip, openPhotoEditor, resumeSection } from "./dashboard.js";
 import { renderMessages, mountChatBadge } from "./chat.js";
 
 let gigs=[];let me=null;let skills=[];
@@ -182,7 +182,7 @@ async function renderProjects(){
   if(showcase.reviews.length)showcase.reviews.forEach(r=>reviews.append(reviewItem(r)));
   else reviews.append(el("p","feed-count","Reviews appear after clients approve your work."));
 
-  content.append(projects,done,reviews);
+  content.append(resumeSection(me.userId,{editable:true}),projects,done,reviews);
 }
 async function editProject(p){
   const d=await openModal(p?"Edit project":"Add project",[
@@ -309,7 +309,7 @@ document.querySelector("#view-gigs").onclick=()=>show("home");
 document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{method:"POST"});location.assign("/")};
 mountNotifications(async n=>{
   const target={HIRE_REQUEST:"applications",HIRED:"active",BOARD_CARD:"active",WORK_APPROVED:"active",NEW_REVIEW:"projects",
-    DISPUTE_OPENED:"disputes",DISPUTE_RESOLVED:"disputes",DISPUTE_ESCALATED:"disputes",GIG_REMOVED:"active",PAYMENT_UPDATED:"payments"}[n.type]||"home";
+    DISPUTE_OPENED:"disputes",DISPUTE_RESOLVED:"disputes",DISPUTE_ESCALATED:"disputes",GIG_REMOVED:"active",PAYMENT_UPDATED:"payments",WALLET_ADJUSTED:"payments"}[n.type]||"home";
   await load(target);
   if(n.type==="BOARD_CARD"&&n.gigId)openBoard(n.gigId);
 });

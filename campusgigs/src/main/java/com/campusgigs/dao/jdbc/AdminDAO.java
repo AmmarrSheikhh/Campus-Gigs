@@ -81,11 +81,15 @@ public final class AdminDAO implements AdminRepository {
                  + (SELECT COUNT(*) FROM LEDGER_ENTRIES WHERE user_id = ?)
                  + (SELECT COUNT(*) FROM DISPUTES WHERE raised_by_user_id = ? OR resolved_by_admin_id = ?)
                  + (SELECT COUNT(*) FROM ESCROW_STATUS_CHANGES WHERE admin_id = ?)
+                 + (SELECT COUNT(*) FROM TOKEN_REQUESTS WHERE user_id = ? OR admin_id = ?)
+                 + (SELECT COUNT(*) FROM WALLET_ADJUSTMENTS WHERE user_id = ? OR admin_id = ?)
             """;
-    private static final int HISTORY_PARAMETERS = 16;
+    private static final int HISTORY_PARAMETERS = 20;
     private static final List<String> PERSONAL_DATA = List.of(
             "DELETE FROM PASSWORD_RESET_TOKENS WHERE user_id = ?",
             "DELETE FROM PROFILE_PHOTOS WHERE user_id = ?",
+            "DELETE FROM FREELANCER_RESUMES WHERE freelancer_id = ?",
+            "UPDATE TOKEN_REQUESTS SET status = 'REJECTED', admin_note = 'Account deleted' WHERE user_id = ? AND status = 'PENDING'",
             "DELETE FROM NOTIFICATIONS WHERE user_id = ?",
             "DELETE FROM PORTFOLIO_PROJECTS WHERE freelancer_id = ?",
             "DELETE FROM FREELANCER_SKILLS WHERE freelancer_id = ?",

@@ -162,7 +162,7 @@ export function bigModal(className){
 }
 
 /* ---------- Notifications bell ---------- */
-const NOTE_ICONS={NEW_APPLICATION:"✉",HIRE_REQUEST:"★",HIRED:"✓",HIRE_ACCEPTED:"✓",HIRE_DECLINED:"✕",WORK_SUBMITTED:"⇪",WORK_APPROVED:"₮",NEW_REVIEW:"★",BOARD_CARD:"▤",DISPUTE_OPENED:"!",DISPUTE_ESCALATED:"!",DISPUTE_RESOLVED:"⚖",NEW_CLIENT_REVIEW:"★",GIG_REMOVED:"✕",PAYMENT_UPDATED:"₮",PASSWORD_HELP:"🔑"};
+const NOTE_ICONS={NEW_APPLICATION:"✉",HIRE_REQUEST:"★",HIRED:"✓",HIRE_ACCEPTED:"✓",HIRE_DECLINED:"✕",WORK_SUBMITTED:"⇪",WORK_APPROVED:"₮",NEW_REVIEW:"★",BOARD_CARD:"▤",DISPUTE_OPENED:"!",DISPUTE_ESCALATED:"!",DISPUTE_RESOLVED:"⚖",NEW_CLIENT_REVIEW:"★",GIG_REMOVED:"✕",PAYMENT_UPDATED:"₮",PASSWORD_HELP:"🔑",TOKEN_REQUEST:"₮",TOKENS_APPROVED:"₮",TOKENS_REJECTED:"✕",WALLET_ADJUSTED:"₮"};
 export function mountNotifications(onOpen){
   const header=document.querySelector(".dash-header");if(!header)return;
   const wrap=el("div","notify");
@@ -452,6 +452,61 @@ export function mountProfileChip(me){
   const paint=()=>chip.replaceChildren(avatar(me.userId,me.fullName,"profile-chip-avatar"));
   paint();
   chip.onclick=()=>openPhotoEditor(me,{onChange:paint});
+}
+
+/* ---------- Freelancer resume (PDF) ---------- */
+function fileSize(bytes){return bytes>=1048576?`${(bytes/1048576).toFixed(1)} MB`:`${Math.max(1,Math.round(bytes/1024))} KB`}
+/**
+ * A "Resume" section showing a freelancer's PDF inline. editable: the freelancer's own view, with
+ * upload / replace / remove. Returns the section element; it fills itself in asynchronously.
+ */
+export function resumeSection(freelancerId,{editable=false}={}){
+  const s=section("Resume");
+  const count=s.querySelector(".showcase-head");
+  const body=el("div","resume-body");s.append(body);
+  const status=el("span","feed-count","Loading…");count.append(status);
+  async function render(){
+    let info;
+    try{info=await api(`/api/freelancers/${freelancerId}/resume/info`)}catch(e){status.textContent=e.message;body.replaceChildren();return}
+    body.replaceChildren();
+    const actions=el("div","resume-actions");
+    if(info.hasResume){
+      status.textContent=`${info.fileName} · ${fileSize(info.size)} · updated ${String(info.uploadedAt||"").slice(0,10)}`;
+      const src=`/api/freelancers/${freelancerId}/resume?v=${encodeURIComponent(info.uploadedAt)}`;
+      const open=el("a","small-button","Open full screen ↗");open.href=src;open.target="_blank";open.rel="noopener";
+      const dl=el("a","small-button","Download");dl.href=`${src}&download=1`;
+      actions.append(open,dl);
+      const frame=el("iframe","resume-frame");frame.src=src;frame.title=`${info.fileName} (resume)`;frame.loading="lazy";
+      body.append(actions,frame,el("p","board-hint","If the preview doesn't show on your device, use Open or Download."));
+    }else{
+      status.textContent=editable?"No resume yet":"";
+      body.append(el("p","feed-count",editable?"Add your resume as a PDF so clients can read it on your profile.":"This freelancer hasn't added a resume yet."));
+    }
+    if(editable){
+      const input=el("input");input.type="file";input.accept="application/pdf,.pdf";input.className="photo-file";input.id=`resume-file-${freelancerId}`;
+      const pick=el("label","small-button",info.hasResume?"Replace PDF":"Upload PDF");pick.htmlFor=input.id;
+      input.onchange=async()=>{
+        const file=input.files[0];if(!file)return;
+        if(file.type&&file.type!=="application/pdf"&&!/\.pdf$/i.test(file.name)){toast("Choose a PDF file");return}
+        if(file.size>4*1024*1024){toast("The resume must be 4 MB or smaller");return}
+        pick.textContent="Uploading…";
+        try{
+          const r=await fetch(`/api/freelancer/resume?name=${encodeURIComponent(file.name)}`,{method:"PUT",headers:{"Content-Type":"application/pdf"},body:file});
+          if(!r.ok){const b=await r.json().catch(()=>({error:"Upload failed"}));throw new Error(b.error)}
+          toast("Resume saved");render();
+        }catch(e){toast(e.message);pick.textContent=info.hasResume?"Replace PDF":"Upload PDF"}
+      };
+      actions.prepend(input,pick);
+      if(info.hasResume){
+        const rm=el("button","small-button","Remove");rm.type="button";
+        rm.onclick=async()=>{if(!await confirmAction("Remove your resume?","Clients will no longer see it on your profile.","Remove"))return;try{await api("/api/freelancer/resume",{method:"DELETE"});toast("Resume removed");render()}catch(e){toast(e.message)}};
+        actions.append(rm);
+      }
+      if(!info.hasResume)body.prepend(actions);
+    }
+  }
+  render();
+  return s;
 }
 
 /* ---------- Client reputation (rated by freelancers) ---------- */

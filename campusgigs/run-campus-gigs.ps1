@@ -18,8 +18,17 @@ if ($listener) {
     catch {
         $listenerError = $_.Exception.Message
     }
-    Write-Error "Port 7070 is occupied by PID $($listener.OwningProcess) ($processName), but the app is not healthy ($listenerError). Stop the old app with Ctrl+C in its terminal, then run this launcher again."
-    exit 1
+    # An old Campus Gigs copy breaks when its jar is rebuilt underneath it; replace it automatically.
+    $commandLine = (Get-CimInstance Win32_Process -Filter "ProcessId=$($listener.OwningProcess)" -ErrorAction SilentlyContinue).CommandLine
+    if ($processName -eq 'java' -and $commandLine -like '*campus-gigs.jar*') {
+        Write-Host "Stopping an old, unhealthy Campus Gigs (PID $($listener.OwningProcess): $listenerError)..."
+        Stop-Process -Id $listener.OwningProcess -Force
+        Start-Sleep -Seconds 1
+    }
+    else {
+        Write-Error "Port 7070 is occupied by PID $($listener.OwningProcess) ($processName), but it isn't Campus Gigs or isn't healthy ($listenerError). Stop that program, then run this launcher again."
+        exit 1
+    }
 }
 
 # Windows only hands saved (User/Machine) variables to programs started after they were saved,

@@ -411,6 +411,125 @@ function decisionForm(d,dismiss){
   return form;
 }
 
+/* ---------- TOKENS: everyone's wallets + purchase requests ---------- */
+let tokenTab="requests";
+const REQ_LABEL={PENDING:"Waiting",APPROVED:"Approved",REJECTED:"Rejected"};
+async function renderTokens(){
+  title.textContent="Tokens.";content.replaceChildren();
+  let pending=[];
+  try{pending=await api("/api/admin/token-requests?status=PENDING")}catch(e){/* shown below */}
+  const tabs=el("div","tab-row");tabs.setAttribute("role","tablist");
+  [["requests",`Purchase requests${pending.length?` (${pending.length} waiting)`:""}`],["wallets","All wallets"]].forEach(([key,label])=>{
+    const b=el("button",key===tokenTab?"active":"",label);b.type="button";b.setAttribute("role","tab");b.setAttribute("aria-selected",String(key===tokenTab));
+    b.onclick=()=>{tokenTab=key;renderTokens()};tabs.append(b);
+  });
+  content.append(tabs);
+  if(tokenTab==="requests")renderTokenRequests(pending);else renderWallets();
+}
+function renderTokenRequests(pending){
+  const p=panel();p.append(el("div","panel-head","WAITING FOR PAYMENT CHECK · APPROVE ONLY AFTER THE MONEY HAS ARRIVED"));
+  if(!pending.length)p.append(el("div","empty","No token purchase requests are waiting."));
+  else{
+    const table=el("table","admin-table");table.innerHTML="<thead><tr><th>Client</th><th>Tokens</th><th>Payment</th><th>Sent</th><th></th></tr></thead>";
+    const tbody=el("tbody");
+    pending.forEach(r=>{
+      const tr=el("tr");
+      const who=el("td");const w=el("div","admin-who");w.append(avatar(r.userId,r.userName),document.createTextNode(r.userName));who.append(w,el("small","",r.userEmail));
+      const pay=el("td");pay.append(document.createTextNode(r.paymentMethod),el("small","",`Ref ${r.paymentReference}${r.note?` · "${r.note}"`:""}`));
+      const td=el("td");const actions=el("div","row-actions");
+      const ok=el("button","small-button","Approve");ok.onclick=()=>decideRequest(r,true);
+      const no=el("button","small-button","Reject");no.onclick=()=>decideRequest(r,false);
+      actions.append(ok,no);td.append(actions);
+      tr.append(who,el("td","",`${money(r.amount)}`),pay,el("td","",dateTime(r.createdAt)),td);tbody.append(tr);
+    });
+    table.append(tbody);p.append(table);
+  }
+  content.append(p);
+  const hist=panel();hist.append(el("div","panel-head","RECENT DECISIONS"));content.append(hist);
+  api("/api/admin/token-requests?status=ALL").then(all=>{
+    const done=all.filter(r=>r.status!=="PENDING").slice(0,30);
+    if(!done.length){hist.append(el("div","empty","No decisions yet."));return}
+    const ul=el("ul","tx-list");ul.style.margin="14px";
+    done.forEach(r=>{const li=el("li");li.append(el("span","",`${r.userName} · ${money(r.amount)} tokens · ${r.paymentMethod}`),el("span",`request-status ${r.status}`,REQ_LABEL[r.status]),el("small","",`${dateTime(r.decidedAt)} by ${r.adminName||"admin"} · ref ${r.paymentReference}${r.adminNote?` · ${r.adminNote}`:""}`));ul.append(li)});
+    hist.append(ul);
+  }).catch(e=>hist.append(el("div","empty",e.message)));
+}
+async function decideRequest(r,approve){
+  let note="";
+  if(approve){
+    if(!await confirmAction(`Approve ${money(r.amount)} tokens for ${r.userName}?`,`Only approve after you've confirmed the ${r.paymentMethod} payment with reference "${r.paymentReference}" has arrived. ${money(r.amount)} tokens are added to their wallet immediately and they're notified.`,"Payment received, approve"))return;
+  }else{
+    const d=await openModal(`Reject ${r.userName}'s request`,[{name:"note",label:"Reason (shown to the client)",tag:"textarea",placeholder:"e.g. No payment found with that reference"}],"Review");
+    if(!d)return;note=d.note;
+    if(!await confirmAction("Reject this request?",`${r.userName} gets no tokens and sees: "${note}".`,"Reject request"))return;
+  }
+  try{await api(`/api/admin/token-requests/${r.requestId}/${approve?"approve":"reject"}`,{method:"POST",body:JSON.stringify({note})});toast(approve?"Tokens added to the wallet":"Request rejected");renderTokens()}
+  catch(e){toast(e.message)}
+}
+function renderWallets(){
+  const filters=filterBar([
+    {name:"role",type:"select",label:"Role",options:[{value:"ALL",label:"Everyone"},{value:"CLIENT",label:"Clients"},{value:"FREELANCER",label:"Freelancers"},{value:"ADMINISTRATOR",label:"Admins"}]},
+    {name:"q",type:"search",label:"Search",placeholder:"Name or email"}
+  ],fetchWallets);
+  const summary=el("div");const p=panel();content.append(filters.node,summary,p);
+  async function fetchWallets(values){
+    p.replaceChildren(el("div","panel-head","LOADING WALLETS…"));
+    let list;
+    try{list=await api(`/api/admin/wallets?${new URLSearchParams(values)}`)}catch(e){p.replaceChildren(el("div","empty",e.message));return}
+    const sum=k=>list.reduce((n,w)=>n+Number(w[k]||0),0);
+    summary.replaceChildren(stats([{label:"WALLET BALANCES",value:money(sum("balance"))},{label:"LOCKED IN ESCROW",value:money(sum("inEscrow"))},{label:"BOUGHT",value:money(sum("purchased"))},{label:"USERS",value:list.length}]));
+    p.replaceChildren(el("div","panel-head","EVERYONE'S TOKENS · BALANCE = SPENDABLE, ESCROW = LOCKED IN THEIR GIGS"));
+    if(!list.length){p.append(el("div","empty","No users match."));return}
+    const table=el("table","admin-table");table.innerHTML="<thead><tr><th>User</th><th>Role</th><th>Balance</th><th>In escrow</th><th>Bought</th><th></th></tr></thead>";
+    const tbody=el("tbody");
+    list.forEach(w=>{
+      const tr=el("tr");
+      const who=el("td");const box=el("div","admin-who");box.append(avatar(w.userId,w.fullName),document.createTextNode(w.fullName));who.append(box,el("small","",w.email+(w.status!=="ACTIVE"?` · ${w.status.toLowerCase()}`:"")+(w.pendingRequests?` · ${w.pendingRequests} request waiting`:"")));
+      const td=el("td");const actions=el("div","row-actions");
+      const adj=el("button","small-button","Add / remove");adj.onclick=()=>adjustWallet(w,()=>fetchWallets(filters.values()));
+      const hist=el("button","small-button","History");hist.onclick=()=>walletHistory(w.userId);
+      actions.append(adj,hist);td.append(actions);
+      tr.append(who,el("td","",ROLE_LABEL[w.role]||w.role),el("td","",money(w.balance)),el("td","",money(w.inEscrow)),el("td","",money(w.purchased)),td);
+      tbody.append(tr);
+    });
+    table.append(tbody);p.append(table);
+  }
+  fetchWallets(filters.values());
+}
+async function adjustWallet(w,after){
+  const d=await openModal(`Change ${w.fullName}'s tokens`,[
+    {name:"direction",label:"Action",tag:"select",options:[{value:"add",label:"Add tokens"},{value:"remove",label:"Remove tokens"}]},
+    {name:"amount",label:`How many tokens? (balance now ${money(w.balance)})`,type:"number",placeholder:"e.g. 200"},
+    {name:"reason",label:"Reason (saved in the history and shown to the user)",tag:"textarea"}
+  ],"Review change");
+  if(!d)return;
+  const n=Number(d.amount);
+  if(!Number.isInteger(n)||n<1){toast("Enter a whole number of tokens above zero");return}
+  const delta=d.direction==="remove"?-n:n;
+  const after2=Number(w.balance)+delta;
+  if(after2<0){toast(`${w.fullName} only has ${money(w.balance)} tokens`);return}
+  if(!await confirmAction(`${delta>0?"Add":"Remove"} ${money(n)} tokens?`,`${w.fullName}'s balance goes from ${money(w.balance)} to ${money(after2)} tokens. They're notified with your reason.`,"Apply change"))return;
+  try{const r=await api(`/api/admin/wallets/${w.userId}/adjust`,{method:"POST",body:JSON.stringify({amount:delta,reason:d.reason})});toast(`New balance: ${money(r.balance)} tokens`);await after()}
+  catch(e){toast(e.message)}
+}
+async function walletHistory(userId){
+  const {modal,close}=bigModal("contract-modal dispute-modal");
+  modal.append(el("p","feed-count","Loading wallet…"));
+  let d;
+  try{d=await api(`/api/admin/wallets/${userId}`)}catch(e){modal.replaceChildren(close,el("p","feed-count",e.message));return}
+  const w=d.wallet;
+  const head=el("div","board-head");const h=el("div");h.append(el("p","board-kicker",`WALLET · ${ROLE_LABEL[w.role]||w.role}`),el("h2","",w.fullName));head.append(h);
+  const terms=el("dl","contract-terms");
+  [["Balance",`${money(w.balance)} tokens`],["Locked in escrow",`${money(w.inEscrow)} tokens`],["Bought",`${money(w.purchased)} tokens`],["Email",w.email]].forEach(([k,v])=>terms.append(el("dt","",k),el("dd","",v)));
+  const adj=el("ul","tx-list");
+  if(!d.adjustments.length)adj.append(Object.assign(el("li"),{textContent:"No admin changes."}));
+  d.adjustments.forEach(a=>{const li=el("li");li.append(el("span","",a.reason),el("strong",Number(a.amount)>0?"amount-plus":"amount-minus",`${Number(a.amount)>0?"+":""}${money(a.amount)}`),el("small","",`${dateTime(a.createdAt)} · by ${a.adminName||"admin"} · balance after ${money(a.balanceAfter)}`));adj.append(li)});
+  const req=el("ul","tx-list");
+  if(!d.requests.length)req.append(Object.assign(el("li"),{textContent:"No purchase requests."}));
+  d.requests.forEach(r=>{const li=el("li");li.append(el("span","",`${money(r.amount)} tokens · ${r.paymentMethod} · ref ${r.paymentReference}`),el("span",`request-status ${r.status}`,REQ_LABEL[r.status]),el("small","",`sent ${dateTime(r.createdAt)}${r.decidedAt?` · decided ${dateTime(r.decidedAt)} by ${r.adminName||"admin"}`:""}${r.adminNote?` · ${r.adminNote}`:""}`));req.append(li)});
+  modal.replaceChildren(close,head,terms,el("h3","tx-section-title","Balance changes by admins"),adj,el("h3","tx-section-title","Token purchase requests"),req);
+}
+
 /* ---------- MESSAGES ---------- */
 function renderMessagesView(){
   title.textContent="Messages.";content.replaceChildren();
@@ -465,7 +584,7 @@ function showSnapshot(s,target){
   body.append(ul);p.append(body);target.replaceChildren(p);
 }
 
-const views={overview:renderOverview,users:renderUsers,gigs:renderGigs,transactions:renderTransactions,disputes:renderDisputes,messages:renderMessagesView,snapshots:renderSnapshots};
+const views={overview:renderOverview,users:renderUsers,gigs:renderGigs,transactions:renderTransactions,tokens:renderTokens,disputes:renderDisputes,messages:renderMessagesView,snapshots:renderSnapshots};
 function show(view){
   const key=views[view]?view:"overview";
   document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===key));
@@ -477,5 +596,6 @@ document.querySelector("#logout").onclick=async()=>{await api("/api/logout",{met
 mountNotifications(async n=>{
   if(String(n.type).startsWith("DISPUTE")){disputeTab="open";await loadAll("disputes")}
   else if(n.type==="PASSWORD_HELP")await loadAll("users");
+  else if(n.type==="TOKEN_REQUEST"){tokenTab="requests";await loadAll("tokens")}
 });
 loadAll("overview");

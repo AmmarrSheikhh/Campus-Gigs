@@ -29,6 +29,10 @@ import com.campusgigs.service.ClientReviewService;
 import com.campusgigs.service.MessageService;
 import com.campusgigs.service.ProfilePhotoService;
 import com.campusgigs.service.PasswordResetService;
+import com.campusgigs.service.ResumeService;
+import com.campusgigs.service.WalletService;
+import com.campusgigs.dao.jdbc.ResumeDAO;
+import com.campusgigs.dao.jdbc.WalletDAO;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.slf4j.Logger;
@@ -94,6 +98,8 @@ public final class App {
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "7070"));
         Javalin app = Javalin.create(config -> {
             config.staticFiles.add("/public");
+            // Resume PDFs are up to 4 MB (default limit is 1 MB).
+            config.http.maxRequestSize = 5L * 1024 * 1024;
             config.jsonMapper(new JavalinJackson().updateMapper(mapper -> mapper
                     .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
                     // ISO strings ("2026-12-20T18:00:00") instead of [2026,12,20,18,0]
@@ -137,6 +143,9 @@ public final class App {
         AdminController.registerTransactions(app,
                 new TransactionAdminService(new TransactionDAO(), notifications));
         new ProfilePhotoController(app, new ProfilePhotoService(users, new ProfilePhotoDAO()));
+        new WalletController(app, new WalletService(users, new WalletDAO(), notifications,
+                System.getenv("CAMPUS_GIGS_PAYMENT_INSTRUCTIONS")));
+        new ResumeController(app, new ResumeService(users, new ResumeDAO()));
         new ClientReviewController(app, new ClientReviewService(users, new GigDAO(),
                 new ClientReviewDAO(), notifications));
 

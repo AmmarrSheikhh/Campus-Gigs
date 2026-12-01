@@ -586,12 +586,15 @@ body[data-role="client"] input,body[data-role="client"] select,body[data-role="c
 
 /* ---------- Nav unread badge ---------- */
 .dash-nav button { position:relative; }
-.nav-badge { display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:8px;padding:0 6px;border-radius:999px;background:#ff5a4f;color:#fff;font:700 .72rem/20px "DM Mono",monospace;vertical-align:middle; }
+.nav-badge[hidden] { display:none; }
+.nav-badge:not([hidden]) { display:inline-grid; }
+.nav-badge {place-items:center;min-width:20px;height:20px;margin-left:8px;padding:0 6px;border-radius:999px;background:#ff5a4f;color:#fff;font:700 .72rem/20px "DM Mono",monospace;vertical-align:middle; }
 
 /* ---------- Post a gig form ---------- */
 .post-form { padding:22px; }
 .post-form input,.post-form textarea { width:100%;min-height:44px;margin-top:7px;padding:10px 12px;border:1px solid var(--feed-border);border-radius:8px;background:var(--feed-input);color:var(--feed-text);font:500 .98rem "Manrope",sans-serif; }
 .post-form textarea { min-height:110px;resize:vertical; }
+.post-form select { width:100%;min-height:44px;margin-top:7px;padding:0 10px;border:1px solid var(--feed-border);border-radius:8px;background:var(--feed-input);color:var(--feed-text);font:500 .98rem "Manrope",sans-serif; }
 .post-form input:focus,.post-form textarea:focus { outline:none;border-color:var(--role-accent);box-shadow:0 0 0 3px var(--fx-accent-soft); }
 .field-hint { display:block;margin-top:6px;color:var(--feed-muted);font:500 .82rem "Manrope",sans-serif;letter-spacing:0;text-transform:none; }
 .deadline-fields { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
@@ -658,6 +661,23 @@ body[data-role="client"] .chat-bubble.mine { background:#252630;color:#fff; }
 .avatar.has-avatar { padding:0; }
 .admin-who { display:flex;align-items:center;gap:10px; }
 .admin-who .chat-avatar { flex-basis:32px;width:32px;height:32px;font-size:.75rem; }
+
+/* ---------- Resume ---------- */
+.resume-actions { display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px; }
+.resume-actions .small-button { display:inline-grid;place-items:center;text-decoration:none;cursor:pointer; }
+.resume-frame { display:block;width:100%;height:min(70vh,720px);border:1px solid var(--feed-border);border-radius:12px;background:#fff; }
+
+/* ---------- Tokens: purchase form + admin wallets ---------- */
+.buy-tokens { display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;margin:0 0 22px;padding:20px;border:1px solid var(--feed-border);border-radius:16px;background:var(--feed-card);color:var(--feed-text);box-shadow:var(--feed-shadow); }
+.buy-tokens h2 { margin:0 0 6px;font:700 1.4rem "Syne",sans-serif; }
+.buy-tokens .post-form { padding:0; }
+.buy-tokens-balance { font:700 2rem "Syne",sans-serif;margin:6px 0 12px; }
+.request-status { display:inline-block;padding:3px 9px;border-radius:999px;font:600 .74rem "DM Mono",monospace;background:var(--feed-chip); }
+.request-status.PENDING { background:rgba(231,168,58,.16);color:#c98a16; }
+.request-status.APPROVED { background:rgba(79,176,122,.16);color:#3f9e68; }
+.request-status.REJECTED { background:rgba(229,72,77,.14);color:#e5484d; }
+.amount-plus { color:#4fb07a; } .amount-minus { color:#ff7465; }
+@media (max-width:860px) { .buy-tokens { grid-template-columns:1fr; } }
 
 /* ---------- Admin: transactions ---------- */
 .tx-status { display:inline-block;padding:4px 10px;border-radius:999px;font:600 .76rem "DM Mono",monospace;white-space:nowrap;background:var(--feed-chip); }
